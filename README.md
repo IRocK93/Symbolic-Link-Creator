@@ -1,9 +1,10 @@
 # Symbolic-Link-Creator
 
-- A lightweight Windows GUI tool for creating symbolic links with drag-and-drop support for single and multiple files/folders.
+- A lightweight Windows GUI .exe tool for creating symbolic links with drag-and-drop support for single and multiple files/folders.
 - Portable.
 - No dependencies.
 - Saved me over 300GB of SSD storage space.
+- Source code provided.
 
 ![Screenshot](Screenshot.png)
 
