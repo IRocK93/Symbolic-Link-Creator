@@ -897,6 +897,7 @@ class MainForm : Form, IMessageFilter
     bool updateChecked;
     static bool IsDotNet8Installed()
     {
+        // Check the dotnet CLI first.
         try
         {
             var psi = new ProcessStartInfo("dotnet", "--list-runtimes")
@@ -909,10 +910,27 @@ class MainForm : Form, IMessageFilter
             {
                 string output = p.StandardOutput.ReadToEnd();
                 p.WaitForExit(5000);
-                return output.IndexOf("Microsoft.WindowsDesktop.App 8.", StringComparison.OrdinalIgnoreCase) >= 0;
+                if (output.IndexOf("Microsoft.WindowsDesktop.App 8.", StringComparison.OrdinalIgnoreCase) >= 0)
+                    return true;
             }
         }
-        catch { return false; }
+        catch { }
+        // Fall back to the shared runtime folder.
+        try
+        {
+            string root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "dotnet", "shared", "Microsoft.WindowsDesktop.App");
+            if (Directory.Exists(root))
+            {
+                foreach (string d in Directory.GetDirectories(root))
+                {
+                    string name = Path.GetFileName(d);
+                    if (name.StartsWith("8.", StringComparison.Ordinal))
+                        return true;
+                }
+            }
+        }
+        catch { }
+        return false;
     }
 
     async Task CheckForUpdatesAsync()
