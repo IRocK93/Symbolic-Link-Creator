@@ -874,28 +874,41 @@ class MainForm : Form, IMessageFilter
         }
     }
 
+    bool updateChecked;
     async Task CheckForUpdatesAsync()
     {
+        if (updateChecked) return;
+        updateChecked = true;
         try
         {
             using (var client = new HttpClient())
             {
+                client.Timeout = TimeSpan.FromSeconds(10);
                 client.DefaultRequestHeaders.UserAgent.ParseAdd("SymLinkGUI/2.0");
-                string json = await client.GetStringAsync("https://api.github.com/repos/IRocK93/Symbolic-Link-Creator/releases/latest");
-                using (JsonDocument doc = JsonDocument.Parse(json))
+                using (var response = await client.GetAsync("https://api.github.com/repos/IRocK93/Symbolic-Link-Creator/releases/latest"))
                 {
-                    string tag = doc.RootElement.GetProperty("tag_name").GetString();
-                    if (string.IsNullOrEmpty(tag)) return;
-                    string latest = tag.TrimStart('v');
-                    Version current = typeof(MainForm).Assembly.GetName().Version;
-                    if (Version.TryParse(latest, out Version remote) && current != null && remote > current)
+                    if (!response.IsSuccessStatusCode) return;
+                    string json = await response.Content.ReadAsStringAsync();
+                    using (JsonDocument doc = JsonDocument.Parse(json))
                     {
-                        string url = $"https://github.com/IRocK93/Symbolic-Link-Creator/releases/tag/{tag}";
-                        Invoke(new Action(() =>
+                        if (!doc.RootElement.TryGetProperty("tag_name", out JsonElement tagEl)) return;
+                        string tag = tagEl.GetString();
+                        if (string.IsNullOrEmpty(tag)) return;
+                        string latest = tag.StartsWith("v") ? tag.Substring(1) : tag;
+                        Version current = typeof(MainForm).Assembly.GetName().Version;
+                        if (Version.TryParse(latest, out Version remote) && current != null && remote > current)
                         {
-                            if (MessageBox.Show(this, $"Version {latest} is available. Open the download page?", "Update available", MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes)
-                                try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); } catch { }
-                        }));
+                            string url = $"https://github.com/IRocK93/Symbolic-Link-Creator/releases/tag/{tag}";
+                            if (!IsDisposed && IsHandleCreated)
+                            {
+                                Invoke(new Action(() =>
+                                {
+                                    if (IsDisposed) return;
+                                    if (MessageBox.Show(this, $"Version {latest} is available. Open the download page?", "Update available", MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes)
+                                        try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); } catch { }
+                                }));
+                            }
+                        }
                     }
                 }
             }
