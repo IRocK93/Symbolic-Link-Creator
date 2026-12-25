@@ -912,14 +912,34 @@ class MainForm : Form, IMessageFilter
                     Version current = typeof(MainForm).Assembly.GetName().Version;
                     if (Version.TryParse(latest, out Version remote) && current != null && remote > current)
                     {
-                        string url = $"https://github.com/IRocK93/Symbolic-Link-Creator/releases/tag/{tag}";
+                        string assetUrl = null;
+                        if (doc.RootElement.TryGetProperty("assets", out JsonElement assets) && assets.ValueKind == JsonValueKind.Array)
+                        {
+                            foreach (JsonElement a in assets.EnumerateArray())
+                            {
+                                if (a.TryGetProperty("name", out JsonElement nameEl) && a.TryGetProperty("browser_download_url", out JsonElement urlEl))
+                                {
+                                    string name = nameEl.GetString();
+                                    if (!string.IsNullOrEmpty(name) && name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+                                    {
+                                        assetUrl = urlEl.GetString();
+                                        break;
+                                    }
+                                }
+                            }
+                        }
                         if (!IsDisposed && IsHandleCreated)
                         {
                             Invoke(new Action(() =>
                             {
                                 if (IsDisposed) return;
-                                if (MessageBox.Show(this, $"Version {latest} is available. Open the download page?", "Update available", MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes)
-                                    try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); } catch { }
+                                if (MessageBox.Show(this, $"Version {latest} is available. Download and install now?", "Update available", MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes)
+                                {
+                                    if (!string.IsNullOrEmpty(assetUrl))
+                                        _ = ApplyUpdateAsync(assetUrl);
+                                    else
+                                        try { Process.Start(new ProcessStartInfo($"https://github.com/IRocK93/Symbolic-Link-Creator/releases/tag/{tag}") { UseShellExecute = true }); } catch { }
+                                }
                             }));
                         }
                     }
@@ -927,6 +947,42 @@ class MainForm : Form, IMessageFilter
             }
         }
         catch { }
+    }
+
+    async Task ApplyUpdateAsync(string assetUrl)
+    {
+        try
+        {
+            string tempFile = Path.Combine(Path.GetTempPath(), "SymLinkGUI_update.exe");
+            using (var client = new HttpClient())
+            {
+                client.Timeout = TimeSpan.FromMinutes(5);
+                using (var response = await client.GetAsync(assetUrl, HttpCompletionOption.ResponseHeadersRead))
+                {
+                    response.EnsureSuccessStatusCode();
+                    using (var fs = new FileStream(tempFile, FileMode.Create, FileAccess.Write, FileShare.None))
+                        await response.Content.CopyToAsync(fs);
+                }
+            }
+            string currentExe = Application.ExecutablePath;
+            string bat = Path.Combine(Path.GetTempPath(), "sym_update.bat");
+            string batContent =
+                "@echo off\r\n" +
+                ":retry\r\n" +
+                "timeout /t 2 /nobreak >nul\r\n" +
+                $"move /Y \"{tempFile}\" \"{currentExe}\" >nul 2>&1\r\n" +
+                "if errorlevel 1 goto retry\r\n" +
+                $"start \"\" \"{currentExe}\"\r\n" +
+                "del \"%~f0\"\r\n";
+            File.WriteAllText(bat, batContent);
+            Process.Start(new ProcessStartInfo("cmd.exe", $"/c \"{bat}\"") { CreateNoWindow = true, UseShellExecute = false });
+            Environment.Exit(0);
+        }
+        catch (Exception ex)
+        {
+            if (!IsDisposed && IsHandleCreated)
+                Invoke(new Action(() => MessageBox.Show(this, "Update failed: " + ex.Message, "Update", MessageBoxButtons.OK, MessageBoxIcon.Error)));
+        }
     }
 
     void ShowStage(int stage)

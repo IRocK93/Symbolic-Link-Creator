@@ -95,7 +95,7 @@ dotnet tool install --global wix
 wix build installer.wxs -o "SymbolicLinkCreator.msi"
 ```
 
-Sign the MSI with the same `signtool` command. The app also checks GitHub releases on startup and asks before opening the download page; it does not update itself automatically.
+Sign the MSI with the same `signtool` command. The app also checks GitHub releases on startup. If you confirm, it downloads the new version and replaces itself automatically.
 
 ## Verify links
 
