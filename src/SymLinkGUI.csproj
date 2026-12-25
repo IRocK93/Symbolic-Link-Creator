@@ -10,7 +10,7 @@
     <AssemblyName>SymLinkGUI</AssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>icons8-link.ico</ApplicationIcon>
-    <Version>2.1.0</Version>
+    <Version>2.1.1</Version>
     <AssemblyTitle>Symbolic Link Creator</AssemblyTitle>
     <Product>Symbolic Link Creator</Product>
     <Description>Drag-and-drop tool to create symbolic links and directory junctions on Windows.</Description>

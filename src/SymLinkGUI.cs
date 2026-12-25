@@ -1080,7 +1080,7 @@ class MainForm : Form, IMessageFilter
             lbl.Text = "Verifying update...";
             bar.Value = 100;
             var fi = new FileInfo(tempFile);
-            if (!fi.Exists || fi.Length < 1024 * 1024)
+            if (!fi.Exists || fi.Length < 100 * 1024)
                 throw new Exception("Downloaded file is too small or missing.");
             byte[] header = new byte[2];
             using (var fs = new FileStream(tempFile, FileMode.Open, FileAccess.Read))
