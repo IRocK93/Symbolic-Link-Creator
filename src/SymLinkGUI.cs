@@ -1063,7 +1063,6 @@ class MainForm : Form, IMessageFilter
                 "$retries = 0\n" +
                 "while ($retries -lt 10) {\n" +
                 "    try {\n" +
-                "        if (Test-Path $TargetExe) { Remove-Item $TargetExe -Force -ErrorAction Stop }\n" +
                 "        Move-Item $TempFile $TargetExe -Force -ErrorAction Stop\n" +
                 "        break\n" +
                 "    } catch {\n" +
