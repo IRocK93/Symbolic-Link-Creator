@@ -474,7 +474,7 @@ class MainForm : Form, IMessageFilter
         btnVerifyRemove = MakeButton("Remove Broken", PanelBg, TextColor);
         btnVerifyRemove.Size = new Size(108, 30);
         btnVerifyRemove.Location = new Point(232, 472);
-        btnVerifyRemove.Click += (s, e) => RemoveBrokenVerify();
+        btnVerifyRemove.Click += async (s, e) => await RemoveBrokenVerify();
         btnVerifyExport = MakeButton("Export", PanelBg, TextColor);
         btnVerifyExport.Size = new Size(88, 30);
         btnVerifyExport.Location = new Point(348, 472);
@@ -794,20 +794,41 @@ class MainForm : Form, IMessageFilter
         lblVerifySummary.Text = $"{total} links found, {broken} broken";
     }
 
-    void RemoveBrokenVerify()
+    async Task RemoveBrokenVerify()
     {
         var brokenPaths = verifyData.Where(d => !d.ok).Select(d => d.path).ToList();
+        int removed = 0;
+        int failed = 0;
         foreach (var path in brokenPaths)
         {
             try
             {
+                if (!File.Exists(path) && !Directory.Exists(path))
+                {
+                    // Link may already be gone; still count as removed.
+                    removed++;
+                    continue;
+                }
                 var attr = File.GetAttributes(path);
-                if ((attr & FileAttributes.Directory) != 0) Directory.Delete(path);
-                else File.Delete(path);
+                if ((attr & FileAttributes.ReparsePoint) == 0)
+                {
+                    // Safety: never delete a real file or folder.
+                    failed++;
+                    continue;
+                }
+                if ((attr & FileAttributes.Directory) != 0)
+                    Directory.Delete(path);
+                else
+                    File.Delete(path);
+                removed++;
             }
-            catch { }
+            catch
+            {
+                failed++;
+            }
         }
-        _ = ScanVerifyFolder();
+        lblVerifyStatus.Text = $"Removed {removed}, failed {failed}";
+        await ScanVerifyFolder();
     }
 
     void ExportVerify()
@@ -826,33 +847,6 @@ class MainForm : Form, IMessageFilter
                 try { File.WriteAllLines(dlg.FileName, lines); } catch { }
             }
         }
-    }
-
-    string AbbreviatePath(string path, int maxWidth)
-    {
-        if (string.IsNullOrEmpty(path)) return path;
-        if (maxWidth <= 0) return path;
-        if (TextRenderer.MeasureText(path, lvVerify.Font).Width <= maxWidth) return path;
-        string[] parts = path.Split(new[] { '\\', '/' }, StringSplitOptions.RemoveEmptyEntries);
-        if (parts.Length <= 2) return path;
-        var candidates = new List<(int total, string text)>();
-        for (int head = 1; head < parts.Length; head++)
-        {
-            for (int tail = 1; tail < parts.Length - head; tail++)
-            {
-                string candidate = string.Join("\\", parts.Take(head)) + "\\...\\" + string.Join("\\", parts.Skip(parts.Length - tail));
-                candidates.Add((head + tail, candidate));
-            }
-        }
-        foreach (var c in candidates.OrderByDescending(x => x.total))
-        {
-            if (TextRenderer.MeasureText(c.text, lvVerify.Font).Width <= maxWidth) return c.text;
-        }
-        string root = Path.GetPathRoot(path) ?? "";
-        string name = Path.GetFileName(path);
-        string fallback = root + "...\\" + name;
-        if (TextRenderer.MeasureText(fallback, lvVerify.Font).Width <= maxWidth) return fallback;
-        return name;
     }
 
     void ShowStage(int stage)
