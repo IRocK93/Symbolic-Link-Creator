@@ -124,8 +124,8 @@ class MainForm : Form, IMessageFilter
         btnClose.Location = new Point(Width - 32, 2);
         btnClose.Click += (s, e) => Close();
         togMode = new ToggleSwitch { LeftText = "Create", RightText = "Verify", OnTint = Color.FromArgb(70, 76, 139, 245), OffTint = Color.FromArgb(40, 40, 48) };
-        togMode.Size = new Size(132, 26);
-        togMode.Location = new Point(150, 3);
+        togMode.Size = new Size(96, 26);
+        togMode.Location = new Point(140, 3);
         togMode.Click += (s, e) => SwitchMode(togMode.IsOn);
         titleBar.Controls.AddRange(new Control[] { titleLabel, togMode, btnMin, btnClose });
         WireDrag(titleBar);
@@ -435,10 +435,10 @@ class MainForm : Form, IMessageFilter
             MultiSelect = true,
             HideSelection = false
         };
-        lvVerify.Columns.Add("Name", 150);
-        lvVerify.Columns.Add("Type", 80);
-        lvVerify.Columns.Add("Target", 220);
-        lvVerify.Columns.Add("Status", 70);
+        lvVerify.Columns.Add("Name", 120);
+        lvVerify.Columns.Add("Type", 70);
+        lvVerify.Columns.Add("Target", 160);
+        lvVerify.Columns.Add("Status", 60);
         lblVerifySummary = new Label { Text = "No scan yet", ForeColor = Muted, Location = new Point(16, 378), Size = new Size(416, 20) };
         btnVerifyOpen = MakeButton("Open Folder", PanelBg, TextColor);
         btnVerifyOpen.Size = new Size(100, 30);
@@ -454,8 +454,8 @@ class MainForm : Form, IMessageFilter
         btnVerifyCopy.Click += (s, e) =>
         {
             if (lvVerify.SelectedItems.Count == 0) return;
-            var t = lvVerify.SelectedItems[0].SubItems[2].Text;
-            try { Clipboard.SetText(t); } catch { }
+            var t = lvVerify.SelectedItems.Count > 0 ? lvVerify.SelectedItems[0].SubItems[2].Text : "";
+            if (!string.IsNullOrEmpty(t)) try { Clipboard.SetText(t); } catch { }
         };
         btnVerifyRemove = MakeButton("Remove Broken", PanelBg, TextColor);
         btnVerifyRemove.Size = new Size(108, 30);
@@ -668,6 +668,11 @@ class MainForm : Form, IMessageFilter
                                 var resolved = info.ResolveLinkTarget(false);
                                 target = resolved?.FullName ?? "";
                             }
+                            if (!string.IsNullOrEmpty(target) && !Path.IsPathRooted(target))
+                            {
+                                string linkDir = Path.GetDirectoryName(entry);
+                                target = Path.GetFullPath(Path.Combine(linkDir ?? "", target));
+                            }
                             ok = !string.IsNullOrEmpty(target) && (File.Exists(target) || Directory.Exists(target));
                         }
                         catch { }
@@ -703,11 +708,9 @@ class MainForm : Form, IMessageFilter
 
     void RemoveBrokenVerify()
     {
-        var selected = lvVerify.SelectedItems.Cast<ListViewItem>().Select(i => i.Tag?.ToString()).Where(p => !string.IsNullOrEmpty(p)).ToList();
-        foreach (var path in selected)
+        var brokenPaths = verifyData.Where(d => !d.ok).Select(d => d.path).ToList();
+        foreach (var path in brokenPaths)
         {
-            var d = verifyData.FirstOrDefault(x => x.path == path);
-            if (string.IsNullOrEmpty(d.path) || d.ok) continue;
             try
             {
                 var attr = File.GetAttributes(path);
@@ -728,7 +731,10 @@ class MainForm : Form, IMessageFilter
             {
                 var lines = new List<string> { "Name,Type,Target,Status" };
                 foreach (var d in verifyData)
-                    lines.Add($"\"{d.name}\",\"{d.type}\",\"{d.target}\",\"{(d.ok ? "OK" : "Broken")}\"");
+                {
+                    string q(string s) => "\"" + (s ?? "").Replace("\"", "\"\"") + "\"";
+                    lines.Add($"{q(d.name)},{q(d.type)},{q(d.target)},{q(d.ok ? "OK" : "Broken")}");
+                }
                 try { File.WriteAllLines(dlg.FileName, lines); } catch { }
             }
         }
@@ -737,7 +743,7 @@ class MainForm : Form, IMessageFilter
     void ShowStage(int stage)
     {
         currentStage = stage;
-        titleBar.Visible = stage != 1;
+        titleBar.Visible = true;
         pnlStage1.Visible = stage == 1;
         pnlStage2.Visible = stage == 2;
         pnlStage3.Visible = stage == 3;
@@ -1800,4 +1806,4 @@ static class Program
         Application.SetCompatibleTextRenderingDefault(false);
         Application.Run(new MainForm());
     }
-}
+}
