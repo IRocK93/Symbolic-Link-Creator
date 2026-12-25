@@ -22,8 +22,8 @@ A small Windows desktop app that creates symbolic links and directory junctions 
 
 ## Download
 
-- New users: download `SymLinkGUI.exe` from the [Releases page](https://github.com/IRocK93/Symbolic-Link-Creator/releases). It is self-contained and does not need the .NET runtime.
-- The repo also contains `Symbolic Link Creator.exe`. It is smaller but needs the .NET 8 Desktop Runtime.
+- New users: download `SymLinkGUI.exe` from the [Releases page](https://github.com/IRocK93/Symbolic-Link-Creator/releases). It is self-contained and does not need the .NET runtime, but it is large (about 150 MB).
+- The repo also contains `Symbolic Link Creator.exe`. It is small (about 200 KB) but needs the .NET 8 Desktop Runtime.
 
 ## Requirements
 
