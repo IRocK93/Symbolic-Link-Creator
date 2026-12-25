@@ -728,7 +728,7 @@ class MainForm : Form, IMessageFilter
         {
             if (items.Count > 0)
             {
-                if (Size.Width < 448) AnimateTo(new Size(448, 544));
+                if (Size.Width != 448 || Size.Height != 544) AnimateTo(new Size(448, 544));
                 else MinimumSize = new Size(448, 544);
                 ShowStage(2);
             }
