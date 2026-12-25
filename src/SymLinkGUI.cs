@@ -52,6 +52,8 @@ class MainForm : Form, IMessageFilter
     DarkComboBox txtVerifyFolder;
     CheckBox chkVerifyRecursive, chkVerifyBrokenOnly;
     Label lblVerifySummary, lblVerifyStatus;
+    Timer verifyScanTimer;
+    int verifyScanDots = 0;
     ToggleSwitch togMode;
 
     Panel pnlOptions;
@@ -423,8 +425,15 @@ class MainForm : Form, IMessageFilter
         btnVerifyScan.Location = new Point(16, 104);
         btnVerifyScan.Click += async (s, e) => await ScanVerifyFolder();
         lblVerifyStatus = new Label { Text = "Ready", ForeColor = Muted, Location = new Point(144, 110), Size = new Size(280, 20) };
+        verifyScanTimer = new Timer { Interval = 400 };
+        verifyScanTimer.Tick += (s, e) =>
+        {
+            verifyScanDots = (verifyScanDots + 1) % 4;
+            lblVerifyStatus.Text = "Scanning" + new string('.', verifyScanDots + 1);
+        };
         lvVerify = new ListView
         {
+            View = View.Details,
             Location = new Point(16, 140),
             Size = new Size(416, 230),
             Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
@@ -465,6 +474,16 @@ class MainForm : Form, IMessageFilter
         btnVerifyExport.Size = new Size(88, 30);
         btnVerifyExport.Location = new Point(348, 472);
         btnVerifyExport.Click += (s, e) => ExportVerify();
+        toolTip.SetToolTip(txtVerifyFolder, "Folder to scan for symbolic links and junctions");
+        toolTip.SetToolTip(btnVerifyBrowse, "Choose the folder to scan");
+        toolTip.SetToolTip(chkVerifyRecursive, "Scan subfolders too");
+        toolTip.SetToolTip(chkVerifyBrokenOnly, "Show only links whose target is missing");
+        toolTip.SetToolTip(btnVerifyScan, "Scan the folder and list all links");
+        toolTip.SetToolTip(lvVerify, "Links found in the folder");
+        toolTip.SetToolTip(btnVerifyOpen, "Open the scanned folder in File Explorer");
+        toolTip.SetToolTip(btnVerifyCopy, "Copy the selected link's target path");
+        toolTip.SetToolTip(btnVerifyRemove, "Delete all broken links (links only, never real files)");
+        toolTip.SetToolTip(btnVerifyExport, "Save the list to a CSV file");
         pnlStage3.Controls.AddRange(new Control[] { lblVerifyTitle, txtVerifyFolder, btnVerifyBrowse, chkVerifyRecursive, chkVerifyBrokenOnly, btnVerifyScan, lblVerifyStatus, lvVerify, lblVerifySummary, btnVerifyOpen, btnVerifyCopy, btnVerifyRemove, btnVerifyExport });
 
         pnlStage2.Controls.AddRange(new Control[] {
@@ -635,13 +654,18 @@ class MainForm : Form, IMessageFilter
         string root = txtVerifyFolder.Text.Trim();
         if (!Directory.Exists(root)) { lblVerifyStatus.Text = "Folder not found"; return; }
         btnVerifyScan.Enabled = false;
-        lblVerifyStatus.Text = "Scanning...";
+        btnVerifyScan.Text = "Scanning...";
+        verifyScanDots = 0;
+        lblVerifyStatus.Text = "Scanning.";
+        verifyScanTimer.Start();
         var data = new List<(string path, string name, string type, string target, bool ok)>();
         bool recursive = chkVerifyRecursive.Checked;
         await Task.Run(() => CollectVerifyLinks(root, recursive, data));
+        verifyScanTimer.Stop();
         verifyData = data;
         RenderVerify();
         lblVerifyStatus.Text = "Done";
+        btnVerifyScan.Text = "Scan";
         btnVerifyScan.Enabled = true;
     }
 
