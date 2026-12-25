@@ -1257,15 +1257,16 @@ class MainForm : Form, IMessageFilter
                 if (lblVerifyVersion != null)
                 {
                     lblVerifyVersion.AutoSize = true;
-                    lblVerifyVersion.Location = new Point(btnVerifyGitHub.Location.X + (btnVerifyGitHub.Width - lblVerifyVersion.Width) / 2, footerY3 - 22);
+                    lblVerifyVersion.BringToFront();
+                    lblVerifyVersion.Location = new Point(btnVerifyGitHub.Location.X, footerY3 - 18);
                 }
             }
             lvVerify.Height = Math.Max(120, footerY3 - lvVerify.Top - 8 - 24);
-            if (lblVerifySummary != null)
-            {
-                lblVerifySummary.Width = w3;
-                lblVerifySummary.Location = new Point(16, lvVerify.Bottom + 4);
-            }
+                            if (lblVerifySummary != null)
+                {
+                    lblVerifySummary.Width = (btnVerifyGitHub != null) ? (btnVerifyGitHub.Location.X - 32) : w3;
+                    lblVerifySummary.Location = new Point(16, lvVerify.Bottom + 4);
+                }
             if (pnlStage3.Visible) RenderVerify();
         }
         pnlOptions.Height = pnlStage2.Height;
