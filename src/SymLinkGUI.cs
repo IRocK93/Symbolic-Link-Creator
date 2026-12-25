@@ -693,8 +693,8 @@ class MainForm : Form, IMessageFilter
     {
         if (verify)
         {
-            if (Size.Width < 836) AnimateTo(new Size(836, 544));
-            else MinimumSize = new Size(836, 544);
+            if (Size.Width < 962) AnimateTo(new Size(962, 544));
+            else MinimumSize = new Size(962, 544);
             ShowStage(3);
         }
         else
@@ -893,7 +893,7 @@ class MainForm : Form, IMessageFilter
         {
             Size = animTarget;
             animTimer.Stop();
-            MinimumSize = animTarget.Width >= 780 ? new Size(836, 544) : (animTarget.Width >= 400 ? new Size(448, 544) : new Size(280, 280));
+            MinimumSize = animTarget.Width >= 900 ? new Size(962, 544) : (animTarget.Width >= 400 ? new Size(448, 544) : new Size(280, 280));
             if (currentStage == 1)
             {
                 pnlStage1.Bounds = new Rectangle(0, 0, ClientSize.Width, ClientSize.Height);
