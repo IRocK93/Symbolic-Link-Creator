@@ -588,7 +588,7 @@ class MainForm : Form, IMessageFilter
         Controls.Add(pnlStage1);
         Controls.Add(titleBar);
 
-        _ = CheckForUpdatesAsync();
+        Shown += (s, e) => _ = CheckForUpdatesAsync();
 
         Resize += (s, e) =>
         {
@@ -891,9 +891,9 @@ class MainForm : Form, IMessageFilter
                     if (Version.TryParse(latest, out Version remote) && current != null && remote > current)
                     {
                         string url = $"https://github.com/IRocK93/Symbolic-Link-Creator/releases/tag/{tag}";
-                        BeginInvoke(new Action(() =>
+                        Invoke(new Action(() =>
                         {
-                            if (MessageBox.Show($"Version {latest} is available. Open the download page?", "Update available", MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes)
+                            if (MessageBox.Show(this, $"Version {latest} is available. Open the download page?", "Update available", MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes)
                                 try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); } catch { }
                         }));
                     }

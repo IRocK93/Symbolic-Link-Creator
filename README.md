@@ -75,7 +75,31 @@ Run `src\build.bat`, or run these commands in `src`:
 dotnet publish -c Release
 ```
 
-Output: `src\bin\Release\net8.0-windows\win-x64\publish\SymLinkGUI.exe` (single file). To publish a self-contained build (no .NET runtime needed on the target PC), run `dotnet publish -c Release -p:SelfContained=true`.
+Output: `src\bin\Release\net8.0-windows\win-x64\publish\SymLinkGUI.exe` (single file). To publish a self-contained build (no .NET runtime needed on the target PC), run `dotnet publish -c Release -p:SelfContained=true` or use the `src/Properties/PublishProfiles/SelfContained.pubxml` profile.
+
+## Code signing and MSI installer
+
+The published .exe is not signed. Windows SmartScreen may warn on first run. To sign it, you need a code signing certificate (EV recommended for SmartScreen reputation):
+
+1. Obtain a certificate (.pfx) from a certificate authority.
+2. Install the Windows SDK and use `signtool`:
+
+```bat
+signtool sign /fd SHA256 /a /f yourcert.pfx /p <password> "Symbolic Link Creator.exe"
+```
+
+For an MSI installer, use WiX Toolset v4 (or Advanced Installer/Inno Setup) to package the published exe. Example with WiX:
+
+```bat
+dotnet tool install --global wix
+wix build installer.wxs -o "SymbolicLinkCreator.msi"
+```
+
+Sign the MSI with the same `signtool` command. The app also checks GitHub releases on startup and asks before opening the download page; it does not update itself automatically.
+
+## Verify links
+
+The app includes a Verify screen that scans a folder for broken or missing links. Open it from the main window and scan a folder to list each link, its target, and its status (OK or Broken).
 
 ## Repository layout
 
