@@ -318,7 +318,7 @@ class MainForm : Form, IMessageFilter
         var v = typeof(MainForm).Assembly.GetName().Version;
         string appVersion = $"{v.Major}.{v.Minor:00}";
         btnGitHub = MakeButton($"GitHub v{appVersion}", PanelBg, TextColor);
-        btnGitHub.Size = new Size(96, 30);
+        btnGitHub.Size = new Size(150, 30);
         btnGitHub.Location = new Point(336, 472);
         using (Stream s = Assembly.GetExecutingAssembly().GetManifestResourceStream("github_icon.png"))
         {
