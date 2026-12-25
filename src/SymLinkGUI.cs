@@ -55,6 +55,7 @@ class MainForm : Form, IMessageFilter
     TextBox txtVerifySearch;
     ContextMenuStrip cmsVerify;
     Timer verifyScanTimer;
+    string lastVerifyTooltip;
     int verifyScanDots = 0;
     ToggleSwitch togMode;
 
@@ -109,7 +110,7 @@ class MainForm : Form, IMessageFilter
 
         ApplyRounded(this, 12);
 
-        toolTip = new ToolTip { AutoPopDelay = 8000, InitialDelay = 400 };
+        toolTip = new ToolTip { AutoPopDelay = 8000, InitialDelay = 400, ShowAlways = true };
 
         // Title bar
         titleBar = new Panel { Dock = DockStyle.Top, Height = 32, BackColor = PanelBg };
@@ -530,7 +531,11 @@ class MainForm : Form, IMessageFilter
         lvVerify.MouseMove += (s, e) =>
         {
             var hit = lvVerify.HitTest(e.Location);
-            if (hit.SubItem == null) { toolTip.SetToolTip(lvVerify, ""); return; }
+            if (hit.SubItem == null)
+            {
+                if (lastVerifyTooltip != null) { toolTip.Hide(lvVerify); lastVerifyTooltip = null; }
+                return;
+            }
             int col = hit.Item.SubItems.IndexOf(hit.SubItem);
             string full = null;
             if (col == 0) full = hit.Item.Tag as string;
@@ -539,8 +544,16 @@ class MainForm : Form, IMessageFilter
                 string p = hit.Item.Tag as string;
                 full = verifyData.FirstOrDefault(d => d.path == p).target;
             }
-            if (string.IsNullOrEmpty(full)) { toolTip.SetToolTip(lvVerify, ""); return; }
-            if (toolTip.GetToolTip(lvVerify) != full) toolTip.SetToolTip(lvVerify, full);
+            if (string.IsNullOrEmpty(full))
+            {
+                if (lastVerifyTooltip != null) { toolTip.Hide(lvVerify); lastVerifyTooltip = null; }
+                return;
+            }
+            if (full != lastVerifyTooltip)
+            {
+                lastVerifyTooltip = full;
+                toolTip.Show(full, lvVerify, e.X + 12, e.Y + 12, 8000);
+            }
         };
         toolTip.SetToolTip(btnVerifyOpen, "Open the scanned folder in File Explorer");
         toolTip.SetToolTip(btnVerifyCopy, "Copy the selected link's target path");
@@ -736,44 +749,43 @@ class MainForm : Form, IMessageFilter
 
     void CollectVerifyLinks(string dir, bool recursive, List<(string path, string name, string target, bool ok)> data)
     {
-        try
+        IEnumerable<string> entries;
+        try { entries = Directory.EnumerateFileSystemEntries(dir); }
+        catch { return; }
+        foreach (var entry in entries)
         {
-            foreach (var entry in Directory.EnumerateFileSystemEntries(dir))
+            try
             {
-                try
+                var attr = File.GetAttributes(entry);
+                bool isDir = (attr & FileAttributes.Directory) != 0;
+                if ((attr & FileAttributes.ReparsePoint) != 0)
                 {
-                    var attr = File.GetAttributes(entry);
-                    bool isDir = (attr & FileAttributes.Directory) != 0;
-                    if ((attr & FileAttributes.ReparsePoint) != 0)
+                    string target = "";
+                    bool ok = false;
+                    try
                     {
-                        string target = "";
-                        bool ok = false;
-                        try
+                        FileSystemInfo info = isDir ? new DirectoryInfo(entry) : new FileInfo(entry);
+                        target = info.LinkTarget ?? "";
+                        if (string.IsNullOrEmpty(target))
                         {
-                            FileSystemInfo info = isDir ? new DirectoryInfo(entry) : new FileInfo(entry);
-                            target = info.LinkTarget ?? "";
-                            if (string.IsNullOrEmpty(target))
-                            {
-                                var resolved = info.ResolveLinkTarget(false);
-                                target = resolved?.FullName ?? "";
-                            }
-                            if (!string.IsNullOrEmpty(target) && !Path.IsPathRooted(target))
-                            {
-                                string linkDir = Path.GetDirectoryName(entry);
-                                target = Path.GetFullPath(Path.Combine(linkDir ?? "", target));
-                            }
-                            ok = !string.IsNullOrEmpty(target) && (File.Exists(target) || Directory.Exists(target));
+                            var resolved = info.ResolveLinkTarget(false);
+                            target = resolved?.FullName ?? "";
                         }
-                        catch { }
-                        data.Add((entry, Path.GetFileName(entry), target, ok));
+                        if (!string.IsNullOrEmpty(target) && !Path.IsPathRooted(target))
+                        {
+                            string linkDir = Path.GetDirectoryName(entry);
+                            target = Path.GetFullPath(Path.Combine(linkDir ?? "", target));
+                        }
+                        ok = !string.IsNullOrEmpty(target) && (File.Exists(target) || Directory.Exists(target));
                     }
-                    if (recursive && isDir && (attr & FileAttributes.ReparsePoint) == 0)
-                        CollectVerifyLinks(entry, recursive, data);
+                    catch { }
+                    data.Add((entry, Path.GetFileName(entry), target, ok));
                 }
-                catch { }
+                if (recursive && isDir && (attr & FileAttributes.ReparsePoint) == 0)
+                    CollectVerifyLinks(entry, recursive, data);
             }
+            catch { }
         }
-        catch { }
     }
 
     void RenderVerify()
@@ -809,25 +821,16 @@ class MainForm : Form, IMessageFilter
         int failed = 0;
         foreach (var path in brokenPaths)
         {
+            FileAttributes attr;
+            try { attr = File.GetAttributes(path); }
+            catch { removed++; continue; }
+            if ((attr & FileAttributes.ReparsePoint) == 0)
+            {
+                failed++;
+                continue;
+            }
             try
             {
-                FileAttributes attr;
-                try
-                {
-                    attr = File.GetAttributes(path);
-                }
-                catch
-                {
-                    // Link is already gone.
-                    removed++;
-                    continue;
-                }
-                if ((attr & FileAttributes.ReparsePoint) == 0)
-                {
-                    // Safety: never delete a real file or folder.
-                    failed++;
-                    continue;
-                }
                 if ((attr & FileAttributes.Directory) != 0)
                     Directory.Delete(path);
                 else
