@@ -957,37 +957,28 @@ class MainForm : Form, IMessageFilter
                         string preferred = IsDotNet8Installed() ? "Symbolic.Link.Creator.exe" : "SymLinkGUI.exe";
                         if (doc.RootElement.TryGetProperty("assets", out JsonElement assets) && assets.ValueKind == JsonValueKind.Array)
                         {
-                            // Prefer the matching asset; fall back to any .exe.
+                            // Pick the preferred asset if present; otherwise the first .exe.
+                            JsonElement? chosen = null;
                             foreach (JsonElement a in assets.EnumerateArray())
                             {
-                                if (a.TryGetProperty("name", out JsonElement nameEl) && a.TryGetProperty("browser_download_url", out JsonElement urlEl))
+                                if (!a.TryGetProperty("name", out JsonElement nameEl) || !a.TryGetProperty("browser_download_url", out JsonElement urlEl))
+                                    continue;
+                                string name = nameEl.GetString();
+                                if (string.IsNullOrEmpty(name))
+                                    continue;
+                                if (string.Equals(name, preferred, StringComparison.OrdinalIgnoreCase))
                                 {
-                                    string name = nameEl.GetString();
-                                    if (string.Equals(name, preferred, StringComparison.OrdinalIgnoreCase))
-                                    {
-                                        assetUrl = urlEl.GetString();
-                                        if (a.TryGetProperty("digest", out JsonElement digestEl))
-                                            assetDigest = digestEl.GetString();
-                                        break;
-                                    }
+                                    chosen = a;
+                                    break;
                                 }
+                                if (chosen == null && name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+                                    chosen = a;
                             }
-                            if (string.IsNullOrEmpty(assetUrl))
+                            if (chosen.HasValue)
                             {
-                                foreach (JsonElement a in assets.EnumerateArray())
-                                {
-                                    if (a.TryGetProperty("name", out JsonElement nameEl) && a.TryGetProperty("browser_download_url", out JsonElement urlEl))
-                                    {
-                                        string name = nameEl.GetString();
-                                        if (!string.IsNullOrEmpty(name) && name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
-                                        {
-                                            assetUrl = urlEl.GetString();
-                                            if (a.TryGetProperty("digest", out JsonElement digestEl))
-                                                assetDigest = digestEl.GetString();
-                                            break;
-                                        }
-                                    }
-                                }
+                                assetUrl = chosen.Value.GetProperty("browser_download_url").GetString();
+                                if (chosen.Value.TryGetProperty("digest", out JsonElement digestEl))
+                                    assetDigest = digestEl.GetString();
                             }
                         }
                         if (!IsDisposed && IsHandleCreated)

@@ -29,6 +29,11 @@ Choose one of these two files:
 
 Both files do the same job. The auto-updater picks the small one when .NET 8 is installed.
 
+Updater asset selection (simplified):
+- If .NET 8 Desktop Runtime is installed, prefer `Symbolic.Link.Creator.exe`.
+- Otherwise prefer `SymLinkGUI.exe`.
+- If the preferred asset is missing, fall back to the first `.exe` asset.
+
 ## Requirements
 
 - Windows 10 or 11, 64-bit.
