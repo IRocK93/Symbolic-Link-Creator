@@ -806,13 +806,17 @@ class MainForm : Form, IMessageFilter
         {
             try
             {
-                if (!File.Exists(path) && !Directory.Exists(path))
+                FileAttributes attr;
+                try
                 {
-                    // Link may already be gone; still count as removed.
+                    attr = File.GetAttributes(path);
+                }
+                catch
+                {
+                    // Link is already gone.
                     removed++;
                     continue;
                 }
-                var attr = File.GetAttributes(path);
                 if ((attr & FileAttributes.ReparsePoint) == 0)
                 {
                     // Safety: never delete a real file or folder.
