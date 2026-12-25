@@ -552,7 +552,8 @@ class MainForm : Form, IMessageFilter
             else if (col == 1)
             {
                 string p = hit.Item.Tag as string;
-                full = verifyData.FirstOrDefault(d => d.path == p).target;
+                var entry = verifyData.FirstOrDefault(d => d.path == p);
+                if (entry.path == p) full = entry.target;
             }
             if (string.IsNullOrEmpty(full))
             {
