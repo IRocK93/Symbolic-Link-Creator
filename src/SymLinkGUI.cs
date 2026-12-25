@@ -695,6 +695,7 @@ class MainForm : Form, IMessageFilter
         if (verify)
         {
             if (Size.Width < 584) AnimateTo(new Size(584, 544));
+            else MinimumSize = new Size(584, 544);
             ShowStage(3);
         }
         else
@@ -702,11 +703,13 @@ class MainForm : Form, IMessageFilter
             if (items.Count > 0)
             {
                 if (Size.Width < 448) AnimateTo(new Size(448, 544));
+                else MinimumSize = new Size(448, 544);
                 ShowStage(2);
             }
             else
             {
                 AnimateTo(new Size(280, 280));
+                MinimumSize = new Size(280, 280);
                 ShowStage(1);
             }
         }
@@ -888,7 +891,7 @@ class MainForm : Form, IMessageFilter
         {
             Size = animTarget;
             animTimer.Stop();
-            MinimumSize = animTarget.Width >= 400 ? new Size(448, 544) : new Size(280, 280);
+            MinimumSize = animTarget.Width >= 500 ? new Size(584, 544) : (animTarget.Width >= 400 ? new Size(448, 544) : new Size(280, 280));
             if (currentStage == 1)
             {
                 pnlStage1.Bounds = new Rectangle(0, 0, ClientSize.Width, ClientSize.Height);
