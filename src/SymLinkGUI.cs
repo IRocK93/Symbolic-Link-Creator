@@ -450,9 +450,8 @@ class MainForm : Form, IMessageFilter
             HideSelection = false,
             OwnerDraw = true
         };
-        lvVerify.Columns.Add("Name (full path)", 260);
-        lvVerify.Columns.Add("Target", 160);
-        lvVerify.Columns.Add("Status", 60);
+        lvVerify.Columns.Add("Name (full path)", 360);
+        lvVerify.Columns.Add("Target", 260);
         lblVerifySummary = new Label { Text = "No scan yet", ForeColor = Muted, Location = new Point(16, 378), Size = new Size(416, 20) };
         btnVerifyOpen = MakeButton("Open Folder", PanelBg, TextColor);
         btnVerifyOpen.Size = new Size(100, 30);
@@ -694,8 +693,8 @@ class MainForm : Form, IMessageFilter
     {
         if (verify)
         {
-            if (Size.Width < 760) AnimateTo(new Size(760, 544));
-            else MinimumSize = new Size(760, 544);
+            if (Size.Width < 836) AnimateTo(new Size(836, 544));
+            else MinimumSize = new Size(836, 544);
             ShowStage(3);
         }
         else
@@ -787,7 +786,6 @@ class MainForm : Form, IMessageFilter
             if (!string.IsNullOrEmpty(q) && !d.name.Contains(q, StringComparison.OrdinalIgnoreCase)) continue;
             var it = new ListViewItem(d.path);
             it.SubItems.Add(d.target);
-            it.SubItems.Add(d.ok ? "OK" : "Broken");
             it.Tag = d.path;
             it.ForeColor = d.ok ? Success : Danger;
             lvVerify.Items.Add(it);
@@ -895,7 +893,7 @@ class MainForm : Form, IMessageFilter
         {
             Size = animTarget;
             animTimer.Stop();
-            MinimumSize = animTarget.Width >= 700 ? new Size(760, 544) : (animTarget.Width >= 400 ? new Size(448, 544) : new Size(280, 280));
+            MinimumSize = animTarget.Width >= 780 ? new Size(836, 544) : (animTarget.Width >= 400 ? new Size(448, 544) : new Size(280, 280));
             if (currentStage == 1)
             {
                 pnlStage1.Bounds = new Rectangle(0, 0, ClientSize.Width, ClientSize.Height);
@@ -981,14 +979,12 @@ class MainForm : Form, IMessageFilter
             txtVerifyFolder.Width = w3 - 90 - 8;
             btnVerifyBrowse.Location = new Point(16 + txtVerifyFolder.Width + 8, btnVerifyBrowse.Location.Y);
             lvVerify.Width = w3;
-            if (lvVerify.Columns.Count >= 3)
+            if (lvVerify.Columns.Count >= 2)
             {
-                int vStatusW = 70;
                 int vTargetW = (int)(w3 * 0.42);
-                int vNameW = w3 - vTargetW - vStatusW - 4;
+                int vNameW = w3 - vTargetW - 4;
                 lvVerify.Columns[0].Width = vNameW;
                 lvVerify.Columns[1].Width = vTargetW;
-                lvVerify.Columns[2].Width = vStatusW;
             }
             if (txtVerifySearch != null)
             {
