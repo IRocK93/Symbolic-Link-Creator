@@ -426,7 +426,7 @@ class MainForm : Form, IMessageFilter
         btnVerifyScan.Size = new Size(120, 30);
         btnVerifyScan.Location = new Point(16, 104);
         btnVerifyScan.Click += async (s, e) => await ScanVerifyFolder();
-        lblVerifyStatus = new Label { Text = "Ready", ForeColor = Muted, Location = new Point(144, 110), Size = new Size(200, 20) };
+        lblVerifyStatus = new Label { Text = "Ready", ForeColor = Muted, Location = new Point(144, 110), Size = new Size(120, 20) };
         txtVerifySearch = new TextBox { Location = new Point(360, 108), Size = new Size(160, 26), BackColor = PanelBg, ForeColor = TextColor, BorderStyle = BorderStyle.FixedSingle };
         txtVerifySearch.PlaceholderText = "Search file name";
         txtVerifySearch.TextChanged += (s, e) => RenderVerify();
@@ -979,8 +979,8 @@ class MainForm : Form, IMessageFilter
             }
             if (txtVerifySearch != null)
             {
-                txtVerifySearch.Width = 160;
-                txtVerifySearch.Location = new Point(ClientSize.Width - 16 - txtVerifySearch.Width, 108);
+                txtVerifySearch.Location = new Point(144 + lblVerifyStatus.Width + 8, 108);
+                txtVerifySearch.Width = Math.Max(80, ClientSize.Width - txtVerifySearch.Location.X - 16);
             }
             int footerY3 = pnlStage3.ClientSize.Height - btnVerifyOpen.Height - 10;
             btnVerifyOpen.Location = new Point(16, footerY3);
