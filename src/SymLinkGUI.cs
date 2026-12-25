@@ -1255,7 +1255,10 @@ class MainForm : Form, IMessageFilter
                 btnVerifyKofi.Location = new Point(btnVerifyExport.Location.X - 8 - btnVerifyKofi.Width, footerY3);
                 btnVerifyGitHub.Location = new Point(btnVerifyKofi.Location.X - 8 - btnVerifyGitHub.Width, footerY3);
                 if (lblVerifyVersion != null)
-                    lblVerifyVersion.Location = new Point(btnVerifyGitHub.Location.X + (btnVerifyGitHub.Width - lblVerifyVersion.Width) / 2, footerY3 - 16);
+                {
+                    lblVerifyVersion.AutoSize = true;
+                    lblVerifyVersion.Location = new Point(btnVerifyGitHub.Location.X + (btnVerifyGitHub.Width - lblVerifyVersion.Width) / 2, footerY3 - 22);
+                }
             }
             lvVerify.Height = Math.Max(120, footerY3 - lvVerify.Top - 8 - 24);
             if (lblVerifySummary != null)
