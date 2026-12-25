@@ -51,6 +51,8 @@ class MainForm : Form, IMessageFilter
     Label lblDone, lblOKCount, lblFailCount;
     ModernButton btnOpenDest, btnReset, btnGitHub, btnKofi, btnOptions, btnCloseOpt;
     Label lblVersion;
+    ModernButton btnVerifyGitHub, btnVerifyKofi;
+    Label lblVerifyVersion;
     ModernButton btnVerifyBrowse, btnVerifyScan, btnVerifyOpen, btnVerifyRemove, btnVerifyExport, btnVerifyCopy;
     DarkComboBox txtVerifyFolder;
     CheckBox chkVerifyRecursive, chkVerifyBrokenOnly;
@@ -484,6 +486,20 @@ class MainForm : Form, IMessageFilter
         btnVerifyExport.Size = new Size(88, 30);
         btnVerifyExport.Location = new Point(348, 472);
         btnVerifyExport.Click += (s, e) => ExportVerify();
+        btnVerifyGitHub = MakeButton("GitHub", PanelBg, TextColor);
+        btnVerifyGitHub.Size = new Size(96, 30);
+        btnVerifyGitHub.Click += (s, e) => { try { Process.Start(new ProcessStartInfo("https://github.com/IRocK93/Symbolic-Link-Creator") { UseShellExecute = true }); } catch { } };
+        using (Stream s = Assembly.GetExecutingAssembly().GetManifestResourceStream("github_icon.png"))
+        {
+            if (s != null)
+                using (var raw = new Bitmap(s))
+                    btnVerifyGitHub.Icon = TintIcon(raw, 16, TextColor);
+        }
+        btnVerifyKofi = MakeButton("☕ Ko-fi", PanelBg, TextColor);
+        btnVerifyKofi.Size = new Size(96, 30);
+        btnVerifyKofi.Click += (s, e) => { try { Process.Start(new ProcessStartInfo("https://ko-fi.com/IRocK") { UseShellExecute = true }); } catch { } };
+        var vv = typeof(MainForm).Assembly.GetName().Version;
+        lblVerifyVersion = new Label { Text = $"v{vv.Major}.{vv.Minor:00}", ForeColor = Muted, Font = new Font("Segoe UI", 8F), AutoSize = true };
         cmsVerify = new ContextMenuStrip();
         var miOpenLinkLoc = new ToolStripMenuItem("Open link location");
         var miOpenTargetLoc = new ToolStripMenuItem("Open target location");
@@ -571,7 +587,7 @@ class MainForm : Form, IMessageFilter
         toolTip.SetToolTip(btnVerifyCopy, "Copy the selected link's target path");
         toolTip.SetToolTip(btnVerifyRemove, "Delete all broken links (links only, never real files)");
         toolTip.SetToolTip(btnVerifyExport, "Save the list to a CSV file");
-        pnlStage3.Controls.AddRange(new Control[] { lblVerifyTitle, txtVerifyFolder, btnVerifyBrowse, chkVerifyRecursive, chkVerifyBrokenOnly, btnVerifyScan, lblVerifyStatus, txtVerifySearch, lvVerify, lblVerifySummary, btnVerifyOpen, btnVerifyCopy, btnVerifyRemove, btnVerifyExport });
+        pnlStage3.Controls.AddRange(new Control[] { lblVerifyTitle, txtVerifyFolder, btnVerifyBrowse, chkVerifyRecursive, chkVerifyBrokenOnly, btnVerifyScan, lblVerifyStatus, txtVerifySearch, lvVerify, lblVerifySummary, btnVerifyOpen, btnVerifyCopy, btnVerifyRemove, btnVerifyExport, btnVerifyGitHub, btnVerifyKofi, lblVerifyVersion });
 
         pnlStage2.Controls.AddRange(new Control[] {
             lblItems, btnClear, btnRemove, listView,
@@ -1234,6 +1250,13 @@ class MainForm : Form, IMessageFilter
             btnVerifyCopy.Location = new Point(16 + btnVerifyOpen.Width + 8, footerY3);
             btnVerifyRemove.Location = new Point(16 + btnVerifyOpen.Width + 8 + btnVerifyCopy.Width + 8, footerY3);
             btnVerifyExport.Location = new Point(ClientSize.Width - 16 - btnVerifyExport.Width, footerY3);
+            if (btnVerifyKofi != null)
+            {
+                btnVerifyKofi.Location = new Point(btnVerifyExport.Location.X - 8 - btnVerifyKofi.Width, footerY3);
+                btnVerifyGitHub.Location = new Point(btnVerifyKofi.Location.X - 8 - btnVerifyGitHub.Width, footerY3);
+                if (lblVerifyVersion != null)
+                    lblVerifyVersion.Location = new Point(btnVerifyGitHub.Location.X + (btnVerifyGitHub.Width - lblVerifyVersion.Width) / 2, footerY3 - lblVerifyVersion.Height - 2);
+            }
             lvVerify.Height = Math.Max(120, footerY3 - lvVerify.Top - 8 - 24);
             if (lblVerifySummary != null)
             {
