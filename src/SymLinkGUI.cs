@@ -965,6 +965,7 @@ class MainForm : Form, IMessageFilter
             bar = new ProgressBar { Dock = DockStyle.Bottom, Height = 24, Minimum = 0, Maximum = 100, Style = ProgressBarStyle.Continuous };
             dlg.Controls.Add(bar);
             dlg.Controls.Add(lbl);
+            this.Enabled = false;
             dlg.Show(this);
 
             using (var client = new HttpClient())
@@ -1036,12 +1037,20 @@ class MainForm : Form, IMessageFilter
             string bat = Path.Combine(Path.GetTempPath(), "sym_update.bat");
             string batContent =
                 "@echo off\r\n" +
+                "set /a retries=0\r\n" +
                 ":retry\r\n" +
+                "if %retries% geq 10 goto fail\r\n" +
+                "set /a retries+=1\r\n" +
                 "timeout /t 2 /nobreak >nul\r\n" +
                 $"move /Y \"{tempFile}\" \"{currentExe}\" >nul 2>&1\r\n" +
                 "if errorlevel 1 goto retry\r\n" +
                 $"start \"\" \"{currentExe}\"\r\n" +
-                "del \"%~f0\"\r\n";
+                "del \"%~f0\"\r\n" +
+                "goto end\r\n" +
+                ":fail\r\n" +
+                $"del \"{tempFile}\" >nul 2>&1\r\n" +
+                "del \"%~f0\"\r\n" +
+                ":end\r\n";
             File.WriteAllText(bat, batContent);
 
             var psi = new ProcessStartInfo("cmd.exe", $"/c \"{bat}\"");
@@ -1056,12 +1065,16 @@ class MainForm : Form, IMessageFilter
                 psi.Verb = "runas";
                 psi.WindowStyle = ProcessWindowStyle.Hidden;
             }
+            try { if (dlg != null) dlg.Close(); } catch { }
             Process.Start(psi);
             Environment.Exit(0);
         }
         catch (Exception ex)
         {
             try { if (dlg != null) dlg.Close(); } catch { }
+            try { this.Enabled = true; } catch { }
+            try { if (File.Exists(tempFile)) File.Delete(tempFile); } catch { }
+            try { string b = Path.Combine(Path.GetTempPath(), "sym_update.bat"); if (File.Exists(b)) File.Delete(b); } catch { }
             if (!IsDisposed && IsHandleCreated)
                 Invoke(new Action(() => MessageBox.Show(this, "Update failed: " + ex.Message, "Update", MessageBoxButtons.OK, MessageBoxIcon.Error)));
         }
