@@ -52,6 +52,8 @@ class MainForm : Form, IMessageFilter
     DarkComboBox txtVerifyFolder;
     CheckBox chkVerifyRecursive, chkVerifyBrokenOnly;
     Label lblVerifySummary, lblVerifyStatus;
+    TextBox txtVerifySearch;
+    ContextMenuStrip cmsVerify;
     Timer verifyScanTimer;
     int verifyScanDots = 0;
     ToggleSwitch togMode;
@@ -424,7 +426,10 @@ class MainForm : Form, IMessageFilter
         btnVerifyScan.Size = new Size(120, 30);
         btnVerifyScan.Location = new Point(16, 104);
         btnVerifyScan.Click += async (s, e) => await ScanVerifyFolder();
-        lblVerifyStatus = new Label { Text = "Ready", ForeColor = Muted, Location = new Point(144, 110), Size = new Size(280, 20) };
+        lblVerifyStatus = new Label { Text = "Ready", ForeColor = Muted, Location = new Point(144, 110), Size = new Size(200, 20) };
+        txtVerifySearch = new TextBox { Location = new Point(360, 108), Size = new Size(160, 26), BackColor = PanelBg, ForeColor = TextColor, BorderStyle = BorderStyle.FixedSingle };
+        txtVerifySearch.PlaceholderText = "Search file name";
+        txtVerifySearch.TextChanged += (s, e) => RenderVerify();
         verifyScanTimer = new Timer { Interval = 400 };
         verifyScanTimer.Tick += (s, e) =>
         {
@@ -444,8 +449,7 @@ class MainForm : Form, IMessageFilter
             MultiSelect = true,
             HideSelection = false
         };
-        lvVerify.Columns.Add("Name", 120);
-        lvVerify.Columns.Add("Type", 70);
+        lvVerify.Columns.Add("Name (full path)", 260);
         lvVerify.Columns.Add("Target", 160);
         lvVerify.Columns.Add("Status", 60);
         lblVerifySummary = new Label { Text = "No scan yet", ForeColor = Muted, Location = new Point(16, 378), Size = new Size(416, 20) };
@@ -474,17 +478,47 @@ class MainForm : Form, IMessageFilter
         btnVerifyExport.Size = new Size(88, 30);
         btnVerifyExport.Location = new Point(348, 472);
         btnVerifyExport.Click += (s, e) => ExportVerify();
+        cmsVerify = new ContextMenuStrip();
+        var miOpenLinkLoc = new ToolStripMenuItem("Open link location");
+        var miOpenTargetLoc = new ToolStripMenuItem("Open target location");
+        cmsVerify.Items.AddRange(new ToolStripItem[] { miOpenLinkLoc, miOpenTargetLoc });
+        miOpenLinkLoc.Click += (s, e) =>
+        {
+            if (lvVerify.SelectedItems.Count == 0) return;
+            string p = lvVerify.SelectedItems[0].Tag as string;
+            if (string.IsNullOrEmpty(p)) return;
+            try { Process.Start("explorer.exe", $"/select,\"{p}\""); } catch { }
+        };
+        miOpenTargetLoc.Click += (s, e) =>
+        {
+            if (lvVerify.SelectedItems.Count == 0) return;
+            string target = lvVerify.SelectedItems[0].SubItems.Count > 1 ? lvVerify.SelectedItems[0].SubItems[1].Text : "";
+            if (string.IsNullOrEmpty(target)) return;
+            try
+            {
+                if (File.Exists(target) || Directory.Exists(target))
+                    Process.Start("explorer.exe", $"/select,\"{target}\"");
+                else
+                {
+                    string d = Path.GetDirectoryName(target);
+                    if (Directory.Exists(d)) Process.Start(new ProcessStartInfo(d) { UseShellExecute = true });
+                }
+            }
+            catch { }
+        };
+        lvVerify.ContextMenuStrip = cmsVerify;
         toolTip.SetToolTip(txtVerifyFolder, "Folder to scan for symbolic links and junctions");
         toolTip.SetToolTip(btnVerifyBrowse, "Choose the folder to scan");
         toolTip.SetToolTip(chkVerifyRecursive, "Scan subfolders too");
         toolTip.SetToolTip(chkVerifyBrokenOnly, "Show only links whose target is missing");
         toolTip.SetToolTip(btnVerifyScan, "Scan the folder and list all links");
         toolTip.SetToolTip(lvVerify, "Links found in the folder");
+        toolTip.SetToolTip(txtVerifySearch, "Filter results by file name");
         toolTip.SetToolTip(btnVerifyOpen, "Open the scanned folder in File Explorer");
         toolTip.SetToolTip(btnVerifyCopy, "Copy the selected link's target path");
         toolTip.SetToolTip(btnVerifyRemove, "Delete all broken links (links only, never real files)");
         toolTip.SetToolTip(btnVerifyExport, "Save the list to a CSV file");
-        pnlStage3.Controls.AddRange(new Control[] { lblVerifyTitle, txtVerifyFolder, btnVerifyBrowse, chkVerifyRecursive, chkVerifyBrokenOnly, btnVerifyScan, lblVerifyStatus, lvVerify, lblVerifySummary, btnVerifyOpen, btnVerifyCopy, btnVerifyRemove, btnVerifyExport });
+        pnlStage3.Controls.AddRange(new Control[] { lblVerifyTitle, txtVerifyFolder, btnVerifyBrowse, chkVerifyRecursive, chkVerifyBrokenOnly, btnVerifyScan, lblVerifyStatus, txtVerifySearch, lvVerify, lblVerifySummary, btnVerifyOpen, btnVerifyCopy, btnVerifyRemove, btnVerifyExport });
 
         pnlStage2.Controls.AddRange(new Control[] {
             lblItems, btnClear, btnRemove, listView,
@@ -625,13 +659,13 @@ class MainForm : Form, IMessageFilter
         }
     }
 
-    List<(string path, string name, string type, string target, bool ok)> verifyData = new List<(string, string, string, string, bool)>();
+    List<(string path, string name, string target, bool ok)> verifyData = new List<(string, string, string, bool)>();
 
     void SwitchMode(bool verify)
     {
         if (verify)
         {
-            if (currentStage == 1) { AnimateTo(new Size(448, 544)); }
+            if (Size.Width < 540) AnimateTo(new Size(540, 544));
             ShowStage(3);
         }
         else
@@ -658,7 +692,7 @@ class MainForm : Form, IMessageFilter
         verifyScanDots = 0;
         lblVerifyStatus.Text = "Scanning.";
         verifyScanTimer.Start();
-        var data = new List<(string path, string name, string type, string target, bool ok)>();
+        var data = new List<(string path, string name, string target, bool ok)>();
         bool recursive = chkVerifyRecursive.Checked;
         await Task.Run(() => CollectVerifyLinks(root, recursive, data));
         verifyScanTimer.Stop();
@@ -669,7 +703,7 @@ class MainForm : Form, IMessageFilter
         btnVerifyScan.Enabled = true;
     }
 
-    void CollectVerifyLinks(string dir, bool recursive, List<(string path, string name, string type, string target, bool ok)> data)
+    void CollectVerifyLinks(string dir, bool recursive, List<(string path, string name, string target, bool ok)> data)
     {
         try
         {
@@ -700,7 +734,7 @@ class MainForm : Form, IMessageFilter
                             ok = !string.IsNullOrEmpty(target) && (File.Exists(target) || Directory.Exists(target));
                         }
                         catch { }
-                        data.Add((entry, Path.GetFileName(entry), isDir ? "Folder link" : "File link", target, ok));
+                        data.Add((entry, Path.GetFileName(entry), target, ok));
                     }
                     if (recursive && isDir && (attr & FileAttributes.ReparsePoint) == 0)
                         CollectVerifyLinks(entry, recursive, data);
@@ -714,11 +748,12 @@ class MainForm : Form, IMessageFilter
     void RenderVerify()
     {
         lvVerify.Items.Clear();
+        string q = txtVerifySearch != null ? txtVerifySearch.Text.Trim() : "";
         foreach (var d in verifyData)
         {
             if (chkVerifyBrokenOnly.Checked && d.ok) continue;
-            var it = new ListViewItem(d.name);
-            it.SubItems.Add(d.type);
+            if (!string.IsNullOrEmpty(q) && !d.name.Contains(q, StringComparison.OrdinalIgnoreCase)) continue;
+            var it = new ListViewItem(d.path);
             it.SubItems.Add(d.target);
             it.SubItems.Add(d.ok ? "OK" : "Broken");
             it.Tag = d.path;
@@ -753,11 +788,11 @@ class MainForm : Form, IMessageFilter
             dlg.Filter = "CSV files|*.csv|Text files|*.txt";
             if (dlg.ShowDialog() == DialogResult.OK)
             {
-                var lines = new List<string> { "Name,Type,Target,Status" };
+                var lines = new List<string> { "Path,Target,Status" };
                 foreach (var d in verifyData)
                 {
                     string q(string s) => "\"" + (s ?? "").Replace("\"", "\"\"") + "\"";
-                    lines.Add($"{q(d.name)},{q(d.type)},{q(d.target)},{q(d.ok ? "OK" : "Broken")}");
+                    lines.Add($"{q(d.path)},{q(d.target)},{q(d.ok ? "OK" : "Broken")}");
                 }
                 try { File.WriteAllLines(dlg.FileName, lines); } catch { }
             }
@@ -889,6 +924,31 @@ class MainForm : Form, IMessageFilter
             txtVerifyFolder.Width = w3 - 90 - 8;
             btnVerifyBrowse.Location = new Point(16 + txtVerifyFolder.Width + 8, btnVerifyBrowse.Location.Y);
             lvVerify.Width = w3;
+            if (lvVerify.Columns.Count >= 3)
+            {
+                int vStatusW = 70;
+                int vTargetW = (int)(w3 * 0.42);
+                int vNameW = w3 - vTargetW - vStatusW - 4;
+                lvVerify.Columns[0].Width = vNameW;
+                lvVerify.Columns[1].Width = vTargetW;
+                lvVerify.Columns[2].Width = vStatusW;
+            }
+            if (txtVerifySearch != null)
+            {
+                txtVerifySearch.Width = 160;
+                txtVerifySearch.Location = new Point(ClientSize.Width - 16 - txtVerifySearch.Width, 108);
+            }
+            if (lblVerifySummary != null)
+            {
+                lblVerifySummary.Width = w3;
+                lblVerifySummary.Location = new Point(16, lvVerify.Bottom + 4);
+            }
+            int footerY3 = pnlStage3.ClientSize.Height - btnVerifyOpen.Height - 10;
+            btnVerifyOpen.Location = new Point(16, footerY3);
+            btnVerifyCopy.Location = new Point(16 + btnVerifyOpen.Width + 8, footerY3);
+            btnVerifyRemove.Location = new Point(16 + btnVerifyOpen.Width + 8 + btnVerifyCopy.Width + 8, footerY3);
+            btnVerifyExport.Location = new Point(ClientSize.Width - 16 - btnVerifyExport.Width, footerY3);
+            lvVerify.Height = Math.Max(120, footerY3 - lvVerify.Top - 8 - (lblVerifySummary.Height + 4));
         }
         pnlOptions.Height = pnlStage2.Height;
         pnlOptions.Location = new Point(0, 0);
