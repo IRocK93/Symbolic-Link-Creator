@@ -885,29 +885,42 @@ class MainForm : Form, IMessageFilter
             {
                 client.Timeout = TimeSpan.FromSeconds(10);
                 client.DefaultRequestHeaders.UserAgent.ParseAdd("SymLinkGUI/2.0");
-                using (var response = await client.GetAsync("https://api.github.com/repos/IRocK93/Symbolic-Link-Creator/releases/latest"))
+                string json = null;
+                for (int attempt = 0; attempt < 3; attempt++)
                 {
-                    if (!response.IsSuccessStatusCode) return;
-                    string json = await response.Content.ReadAsStringAsync();
-                    using (JsonDocument doc = JsonDocument.Parse(json))
+                    try
                     {
-                        if (!doc.RootElement.TryGetProperty("tag_name", out JsonElement tagEl)) return;
-                        string tag = tagEl.GetString();
-                        if (string.IsNullOrEmpty(tag)) return;
-                        string latest = tag.StartsWith("v") ? tag.Substring(1) : tag;
-                        Version current = typeof(MainForm).Assembly.GetName().Version;
-                        if (Version.TryParse(latest, out Version remote) && current != null && remote > current)
+                        using (var response = await client.GetAsync("https://api.github.com/repos/IRocK93/Symbolic-Link-Creator/releases/latest"))
                         {
-                            string url = $"https://github.com/IRocK93/Symbolic-Link-Creator/releases/tag/{tag}";
-                            if (!IsDisposed && IsHandleCreated)
+                            if (response.IsSuccessStatusCode)
                             {
-                                Invoke(new Action(() =>
-                                {
-                                    if (IsDisposed) return;
-                                    if (MessageBox.Show(this, $"Version {latest} is available. Open the download page?", "Update available", MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes)
-                                        try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); } catch { }
-                                }));
+                                json = await response.Content.ReadAsStringAsync();
+                                break;
                             }
+                        }
+                    }
+                    catch { }
+                    if (attempt < 2) await Task.Delay(1000);
+                }
+                if (string.IsNullOrEmpty(json)) return;
+                using (JsonDocument doc = JsonDocument.Parse(json))
+                {
+                    if (!doc.RootElement.TryGetProperty("tag_name", out JsonElement tagEl)) return;
+                    string tag = tagEl.GetString();
+                    if (string.IsNullOrEmpty(tag)) return;
+                    string latest = tag.StartsWith("v") ? tag.Substring(1) : tag;
+                    Version current = typeof(MainForm).Assembly.GetName().Version;
+                    if (Version.TryParse(latest, out Version remote) && current != null && remote > current)
+                    {
+                        string url = $"https://github.com/IRocK93/Symbolic-Link-Creator/releases/tag/{tag}";
+                        if (!IsDisposed && IsHandleCreated)
+                        {
+                            Invoke(new Action(() =>
+                            {
+                                if (IsDisposed) return;
+                                if (MessageBox.Show(this, $"Version {latest} is available. Open the download page?", "Update available", MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes)
+                                    try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); } catch { }
+                            }));
                         }
                     }
                 }

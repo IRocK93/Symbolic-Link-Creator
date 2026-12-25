@@ -109,6 +109,7 @@ The app includes a Verify screen that scans a folder for broken or missing links
 | `src/SymLinkGUI.csproj` | .NET 8 WinForms project and publish settings |
 | `src/app.manifest` | Long path awareness, `asInvoker` (no auto elevation) |
 | `src/build.bat` | Release publish script |
+| `installer.wxs` | WiX v4 installer definition for the self-contained build |
 | `src/icons8-link.ico`, `src/github_icon.png` | Embedded app and button icons |
 | `Symbolic Link Creator.exe` | Release build of the app |
 
