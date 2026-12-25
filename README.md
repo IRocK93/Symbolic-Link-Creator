@@ -1,17 +1,101 @@
-# Symbolic-Link-Creator
+# Symbolic Link Creator
 
-- A lightweight Windows GUI .exe tool for creating symbolic links with drag-and-drop support for single and multiple files/folders.
-- Portable.
-- No dependencies.
-- Saved me over 300GB of SSD storage space.
-- Source code provided.
+A small Windows desktop app that creates symbolic links and directory junctions from a simple drag-and-drop window. It saves disk space: keep the files in one place and link them into other folders.
 
-![Screenshot](Screenshot.png)
+![Symbolic Link Creator](Screenshot.png)
 
 ## Features
 
-- **Drag & drop** files/folders onto the drop zone
-- **Multi-item** batch processing with per-item colored status report
-- **Persistent destination** — remembers last used folder
-- **Elevation on demand** — runs as normal user, prompts UAC (admin) only when creating links.
-- **No dependencies** — single .exe
+- **Two-stage window** — a compact drop zone first, then the item list and controls.
+- **Drag & drop** — drop files and folders (one or many). Duplicate drops are ignored.
+- **Grid or list view** — choose the item view in the options menu.
+- **Batch processing** — each item shows a colored status: OK, or the reason it failed.
+- **Manage items** — remove selected items (Delete key or Remove button) or clear all.
+- **Destination history** — the destination box remembers recent folders. Open the list with the arrow or Alt+Down.
+- **Two link types** — symbolic links (files and folders, needs admin) or junctions (folders only, no admin prompt).
+- **Skip or overwrite** — when the link name already exists in the destination, skip it or replace it. Overwrite removes only an existing link or junction, never a real file or folder.
+- **UAC on demand** — the app runs as a normal user. It asks for admin rights only when it creates symbolic links.
+- **Open Dest** — open the destination folder in File Explorer after creation.
+- **Options menu** — item view (List/Grid), default behavior when a file exists (Skip/Overwrite), and a window opacity slider (30% to 100%).
+- **Translucent rounded window** — resizable, with a custom title bar; remembers its settings.
+- **Single .exe** — framework-dependent; see [Requirements](#requirements).
+
+## Requirements
+
+- Windows 10 or 11, 64-bit.
+- [.NET 8 Desktop Runtime (x64)](https://dotnet.microsoft.com/download/dotnet/8.0). The .exe is small (about 200 KB) and needs this runtime to start.
+
+## Usage
+
+1. Run `Symbolic Link Creator.exe`.
+2. Drag files or folders from File Explorer onto the drop zone.
+3. Set the **Destination** folder: type a path, pick one from the history list, or use **Browse**.
+4. Set **Skip existing?**:
+   - **Skip** — keep the item that already exists in the destination.
+   - **Overwrite** — remove an existing link or junction with the same name and create the new link instead.
+5. Turn on **Junctions** if you want folder junctions without the UAC prompt (see the table below).
+6. Click **Create Symbolic Links**. For symbolic links, accept the Windows UAC prompt.
+7. Read the result line below the button, then use **Open Dest** to view the links.
+
+**Reset** clears the item list and returns to the drop window. **Esc** closes the drop window. **Delete** removes the selected items from the list.
+
+## Symbolic links vs junctions
+
+|  | Symbolic links | Junctions |
+|---|---|---|
+| Works for | Files and folders | Folders only |
+| Target location | Any drive or network path | Same drive only |
+| Admin rights | Yes (UAC prompt) | No |
+| Created with | `CreateSymbolicLink` (Win32) | `mklink /J` |
+
+In both modes, the item in the destination has the same name as the source item. Each item succeeds or fails on its own; a failure on one item does not stop the rest.
+
+## Options menu
+
+Click **☰** to open the options menu. The menu closes with the **Close** button, the **☰** button, or a click anywhere outside the menu.
+
+- **Item view** — List or Grid.
+- **Default behavior if file exists in destination** — Skip or Overwrite. This sets the starting position of the **Skip existing?** toggle each time the app starts.
+- **Window opacity** — drag the metallic slider to set the window from 30% to 100% opaque. The setting is saved.
+
+## Saved data
+
+The app stores its data in `%AppData%\SymLinkGUI\`:
+
+- `settings.txt` — item view, default overwrite behavior, and window opacity.
+- `last_dest.txt` — up to 10 recent destination folders.
+
+## Build from source
+
+You need the [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0).
+
+Run `src\build.bat`, or run these commands in `src`:
+
+```bat
+dotnet publish -c Release
+```
+
+Output: `src\bin\Release\net8.0-windows\win-x64\publish\SymLinkGUI.exe` (single file). To publish a self-contained build (no .NET runtime needed on the target PC), run `dotnet publish -c Release -p:SelfContained=true`.
+
+## Repository layout
+
+| Path | Purpose |
+|---|---|
+| `src/SymLinkGUI.cs` | All app code (UI, controls, link creation) |
+| `src/SymLinkGUI.csproj` | .NET 8 WinForms project and publish settings |
+| `src/app.manifest` | Long path awareness, `asInvoker` (no auto elevation) |
+| `src/build.bat` | Release publish script |
+| `src/icons8-link.ico`, `src/github_icon.png` | Embedded app and button icons |
+| `Symbolic Link Creator.exe` | Release build of the app |
+
+## Notes
+
+- Symbolic links need Administrator rights. The app starts a hidden PowerShell process with the UAC prompt (`runas`) and reads the result into the item list.
+- In Overwrite mode, an existing item is removed only if it is a link or junction. A real file or folder with the same name gives the failure reason "target exists and is not a link".
+- Junction creation requires the source and the destination to be on the same drive.
+
+## Credits
+
+- Link icon by [Icons8](https://icons8.com).
+- GitHub icon for the GitHub button.
+- Built with .NET 8 Windows Forms.

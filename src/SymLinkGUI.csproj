@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <RootNamespace>SymLinkGUI</RootNamespace>
+    <AssemblyName>SymLinkGUI</AssemblyName>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>icons8-link.ico</ApplicationIcon>
+    <Version>2.0.0</Version>
+    <AssemblyTitle>Symbolic Link Creator</AssemblyTitle>
+    <Product>Symbolic Link Creator</Product>
+    <Description>Drag-and-drop tool to create symbolic links and directory junctions on Windows.</Description>
+    <Company>IRocK93</Company>
+    <Copyright>Copyright © 2026 IRocK93</Copyright>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <NoWarn>CA1416</NoWarn>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>false</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <DebugType>none</DebugType>
+    <DebugSymbols>false</DebugSymbols>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="github_icon.png">
+      <LogicalName>github_icon.png</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="icons8-link.ico">
+      <LogicalName>icons8-link.ico</LogicalName>
+    </EmbeddedResource>
+  </ItemGroup>
+
+</Project>
