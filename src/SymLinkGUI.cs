@@ -56,6 +56,8 @@ class MainForm : Form, IMessageFilter
     ContextMenuStrip cmsVerify;
     Timer verifyScanTimer;
     string lastVerifyTooltip;
+    Point lastVerifyTooltipPoint;
+    System.Windows.Forms.Timer verifyTooltipTimer;
     int verifyScanDots = 0;
     ToggleSwitch togMode;
 
@@ -110,7 +112,7 @@ class MainForm : Form, IMessageFilter
 
         ApplyRounded(this, 12);
 
-        toolTip = new ToolTip { AutoPopDelay = 8000, InitialDelay = 400, ShowAlways = true };
+        toolTip = new ToolTip { AutoPopDelay = 32767, InitialDelay = 400, ShowAlways = true };
 
         // Title bar
         titleBar = new Panel { Dock = DockStyle.Top, Height = 32, BackColor = PanelBg };
@@ -525,12 +527,20 @@ class MainForm : Form, IMessageFilter
         toolTip.SetToolTip(chkVerifyRecursive, "Scan subfolders too");
         toolTip.SetToolTip(chkVerifyBrokenOnly, "Show only links whose target is missing");
         toolTip.SetToolTip(btnVerifyScan, "Scan the folder and list all links");
-        toolTip.SetToolTip(lvVerify, "Links found in the folder");
+        toolTip.SetToolTip(lvVerify, null);
         toolTip.SetToolTip(txtVerifySearch, "Filter results by file name");
         lvVerify.ShowItemToolTips = false;
-        lvVerify.MouseMove += (s, e) =>
+        verifyTooltipTimer = new System.Windows.Forms.Timer { Interval = 100 };
+        verifyTooltipTimer.Tick += (s, e) =>
         {
-            var hit = lvVerify.HitTest(e.Location);
+            if (!lvVerify.Visible || !lvVerify.IsHandleCreated) return;
+            var clientPos = lvVerify.PointToClient(Cursor.Position);
+            if (!lvVerify.ClientRectangle.Contains(clientPos))
+            {
+                if (lastVerifyTooltip != null) { toolTip.Hide(lvVerify); lastVerifyTooltip = null; }
+                return;
+            }
+            var hit = lvVerify.HitTest(clientPos);
             if (hit.SubItem == null)
             {
                 if (lastVerifyTooltip != null) { toolTip.Hide(lvVerify); lastVerifyTooltip = null; }
@@ -549,12 +559,16 @@ class MainForm : Form, IMessageFilter
                 if (lastVerifyTooltip != null) { toolTip.Hide(lvVerify); lastVerifyTooltip = null; }
                 return;
             }
-            if (full != lastVerifyTooltip)
+            bool moved = Math.Abs(clientPos.X - lastVerifyTooltipPoint.X) > 4 || Math.Abs(clientPos.Y - lastVerifyTooltipPoint.Y) > 4;
+            if (full != lastVerifyTooltip || moved)
             {
                 lastVerifyTooltip = full;
-                toolTip.Show(full, lvVerify, e.X + 12, e.Y + 12, 8000);
+                lastVerifyTooltipPoint = clientPos;
+                try { toolTip.Show(full, lvVerify, clientPos.X + 12, clientPos.Y + 12); }
+                catch { }
             }
         };
+        verifyTooltipTimer.Start();
         toolTip.SetToolTip(btnVerifyOpen, "Open the scanned folder in File Explorer");
         toolTip.SetToolTip(btnVerifyCopy, "Copy the selected link's target path");
         toolTip.SetToolTip(btnVerifyRemove, "Delete all broken links (links only, never real files)");
