@@ -322,7 +322,7 @@ class MainForm : Form, IMessageFilter
         btnGitHub.Size = new Size(96, 30);
         btnGitHub.Location = new Point(336, 472);
         var v = typeof(MainForm).Assembly.GetName().Version;
-        lblVersion = new Label { Text = $"v{v.Major}.{v.Minor:00}", ForeColor = Muted, Font = new Font("Segoe UI", 8F), AutoSize = true };
+        lblVersion = new Label { Text = $"v{v.Major}.{v.Minor}.{v.Build}", ForeColor = Muted, Font = new Font("Segoe UI", 8F), AutoSize = true };
         using (Stream s = Assembly.GetExecutingAssembly().GetManifestResourceStream("github_icon.png"))
         {
             if (s != null)
@@ -499,7 +499,7 @@ class MainForm : Form, IMessageFilter
         btnVerifyKofi.Size = new Size(96, 30);
         btnVerifyKofi.Click += (s, e) => { try { Process.Start(new ProcessStartInfo("https://ko-fi.com/IRocK") { UseShellExecute = true }); } catch { } };
         var vv = typeof(MainForm).Assembly.GetName().Version;
-        lblVerifyVersion = new Label { Text = $"v{vv.Major}.{vv.Minor:00}", ForeColor = Muted, Font = new Font("Segoe UI", 8F), AutoSize = true };
+        lblVerifyVersion = new Label { Text = $"v{vv.Major}.{vv.Minor}.{vv.Build}", ForeColor = Muted, Font = new Font("Segoe UI", 8F), AutoSize = true };
         cmsVerify = new ContextMenuStrip();
         var miOpenLinkLoc = new ToolStripMenuItem("Open link location");
         var miOpenTargetLoc = new ToolStripMenuItem("Open target location");
