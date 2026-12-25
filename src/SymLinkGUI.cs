@@ -8,6 +8,7 @@ using System.Linq;
 using System.Reflection;
 using System.Diagnostics;
 using System.Windows.Forms;
+using System.Threading.Tasks;
 
 class MainForm : Form, IMessageFilter
 {
@@ -26,7 +27,7 @@ class MainForm : Form, IMessageFilter
     Panel titleBar;
     Label titleLabel;
     ModernButton btnClose, btnMin;
-    Panel pnlStage1, pnlStage2;
+    Panel pnlStage1, pnlStage2, pnlStage3;
     CircleCloseButton btnStageClose;
     Timer hoverTimer;
     bool closeRed = false;
@@ -34,7 +35,7 @@ class MainForm : Form, IMessageFilter
     Label lblDropTitle, lblDropHint, lblDropIcon;
     Panel dropZone;
 
-    ListView listView;
+    ListView listView, lvVerify;
     ImageList imageList;
 
     ModernButton btnClear, btnRemove;
@@ -47,6 +48,11 @@ class MainForm : Form, IMessageFilter
     ModernButton btnCreate;
     Label lblDone, lblOKCount, lblFailCount;
     ModernButton btnOpenDest, btnReset, btnGitHub, btnKofi, btnOptions, btnCloseOpt;
+    ModernButton btnVerifyBrowse, btnVerifyScan, btnVerifyOpen, btnVerifyRemove, btnVerifyExport, btnVerifyCopy;
+    DarkComboBox txtVerifyFolder;
+    CheckBox chkVerifyRecursive, chkVerifyBrokenOnly;
+    Label lblVerifySummary, lblVerifyStatus;
+    ToggleSwitch togMode;
 
     Panel pnlOptions;
     ToggleSwitch togView, togDefault;
@@ -117,7 +123,11 @@ class MainForm : Form, IMessageFilter
         btnClose = MakeIconButton("✕");
         btnClose.Location = new Point(Width - 32, 2);
         btnClose.Click += (s, e) => Close();
-        titleBar.Controls.AddRange(new Control[] { titleLabel, btnMin, btnClose });
+        togMode = new ToggleSwitch { LeftText = "Create", RightText = "Verify", OnTint = Color.FromArgb(70, 76, 139, 245), OffTint = Color.FromArgb(40, 40, 48) };
+        togMode.Size = new Size(132, 26);
+        togMode.Location = new Point(150, 3);
+        togMode.Click += (s, e) => SwitchMode(togMode.IsOn);
+        titleBar.Controls.AddRange(new Control[] { titleLabel, togMode, btnMin, btnClose });
         WireDrag(titleBar);
 
         // Stage 1: drop (full background)
@@ -180,6 +190,7 @@ class MainForm : Form, IMessageFilter
 
         // Stage 2
         pnlStage2 = new BufferedPanel { Dock = DockStyle.Fill, BackColor = Bg, Padding = new Padding(16), Visible = false };
+        pnlStage3 = new BufferedPanel { Dock = DockStyle.Fill, BackColor = Bg, Padding = new Padding(16), Visible = false };
 
         var lblItems = new Label { Text = "Dropped items", ForeColor = TextColor, Font = new Font("Segoe UI", 10F, FontStyle.Bold), Location = new Point(60, 16), AutoSize = true, Anchor = AnchorStyles.Top | AnchorStyles.Left };
 
@@ -388,6 +399,74 @@ class MainForm : Form, IMessageFilter
         toolTip.SetToolTip(btnClose, "Close");
         toolTip.SetToolTip(btnStageClose, "Close the drop window (Esc)");
 
+        // Stage 3: verify links
+        var lblVerifyTitle = new Label { Text = "Verify links", ForeColor = TextColor, Font = new Font("Segoe UI", 10F, FontStyle.Bold), Location = new Point(16, 16), AutoSize = true };
+        txtVerifyFolder = new DarkComboBox { Location = new Point(16, 44), Size = new Size(318, 26), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+        txtVerifyFolder.Text = Environment.GetFolderPath(Environment.SpecialFolder.Desktop);
+        btnVerifyBrowse = MakeButton("Browse", AccentBlue, Color.White);
+        btnVerifyBrowse.Size = new Size(80, 26);
+        btnVerifyBrowse.Location = new Point(342, 44);
+        btnVerifyBrowse.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+        btnVerifyBrowse.Click += (s, e) =>
+        {
+            using (var dlg = new FolderBrowserDialog())
+            {
+                dlg.SelectedPath = txtVerifyFolder.Text;
+                if (dlg.ShowDialog() == DialogResult.OK) txtVerifyFolder.Text = dlg.SelectedPath;
+            }
+        };
+        chkVerifyRecursive = new CheckBox { Text = "Include subfolders", ForeColor = TextColor, Location = new Point(16, 76), Size = new Size(150, 22), BackColor = Color.Transparent, Checked = true };
+        chkVerifyBrokenOnly = new CheckBox { Text = "Show broken only", ForeColor = TextColor, Location = new Point(180, 76), Size = new Size(150, 22), BackColor = Color.Transparent };
+        chkVerifyBrokenOnly.CheckedChanged += (s, e) => RenderVerify();
+        btnVerifyScan = MakeButton("Scan", AccentBlue, Color.White);
+        btnVerifyScan.Size = new Size(120, 30);
+        btnVerifyScan.Location = new Point(16, 104);
+        btnVerifyScan.Click += async (s, e) => await ScanVerifyFolder();
+        lblVerifyStatus = new Label { Text = "Ready", ForeColor = Muted, Location = new Point(144, 110), Size = new Size(280, 20) };
+        lvVerify = new ListView
+        {
+            Location = new Point(16, 140),
+            Size = new Size(416, 230),
+            Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
+            BorderStyle = BorderStyle.None,
+            BackColor = PanelBg,
+            ForeColor = TextColor,
+            FullRowSelect = true,
+            MultiSelect = true,
+            HideSelection = false
+        };
+        lvVerify.Columns.Add("Name", 150);
+        lvVerify.Columns.Add("Type", 80);
+        lvVerify.Columns.Add("Target", 220);
+        lvVerify.Columns.Add("Status", 70);
+        lblVerifySummary = new Label { Text = "No scan yet", ForeColor = Muted, Location = new Point(16, 378), Size = new Size(416, 20) };
+        btnVerifyOpen = MakeButton("Open Folder", PanelBg, TextColor);
+        btnVerifyOpen.Size = new Size(100, 30);
+        btnVerifyOpen.Location = new Point(16, 472);
+        btnVerifyOpen.Click += (s, e) =>
+        {
+            string d = txtVerifyFolder.Text.Trim();
+            if (Directory.Exists(d)) try { Process.Start(new ProcessStartInfo(d) { UseShellExecute = true }); } catch { }
+        };
+        btnVerifyCopy = MakeButton("Copy Target", PanelBg, TextColor);
+        btnVerifyCopy.Size = new Size(100, 30);
+        btnVerifyCopy.Location = new Point(124, 472);
+        btnVerifyCopy.Click += (s, e) =>
+        {
+            if (lvVerify.SelectedItems.Count == 0) return;
+            var t = lvVerify.SelectedItems[0].SubItems[2].Text;
+            try { Clipboard.SetText(t); } catch { }
+        };
+        btnVerifyRemove = MakeButton("Remove Broken", PanelBg, TextColor);
+        btnVerifyRemove.Size = new Size(108, 30);
+        btnVerifyRemove.Location = new Point(232, 472);
+        btnVerifyRemove.Click += (s, e) => RemoveBrokenVerify();
+        btnVerifyExport = MakeButton("Export", PanelBg, TextColor);
+        btnVerifyExport.Size = new Size(88, 30);
+        btnVerifyExport.Location = new Point(348, 472);
+        btnVerifyExport.Click += (s, e) => ExportVerify();
+        pnlStage3.Controls.AddRange(new Control[] { lblVerifyTitle, txtVerifyFolder, btnVerifyBrowse, chkVerifyRecursive, chkVerifyBrokenOnly, btnVerifyScan, lblVerifyStatus, lvVerify, lblVerifySummary, btnVerifyOpen, btnVerifyCopy, btnVerifyRemove, btnVerifyExport });
+
         pnlStage2.Controls.AddRange(new Control[] {
             lblItems, btnClear, btnRemove, listView,
             lblDest, txtDest, btnBrowse,
@@ -402,6 +481,7 @@ class MainForm : Form, IMessageFilter
         WireDrop(this);
         WireDrop(dropZone);
 
+        Controls.Add(pnlStage3);
         Controls.Add(pnlStage2);
         Controls.Add(pnlStage1);
         Controls.Add(titleBar);
@@ -426,7 +506,7 @@ class MainForm : Form, IMessageFilter
             bool over = ClientRectangle.Contains(PointToClient(Cursor.Position));
             btnStageClose.WindowHover = over;
             if (currentStage == 1 && btnStageClose.Visible != over) btnStageClose.Visible = over;
-            bool red = currentStage == 2 && over;
+            bool red = currentStage != 1 && over;
             if (red != closeRed)
             {
                 closeRed = red;
@@ -526,12 +606,141 @@ class MainForm : Form, IMessageFilter
         }
     }
 
+    List<(string path, string name, string type, string target, bool ok)> verifyData = new List<(string, string, string, string, bool)>();
+
+    void SwitchMode(bool verify)
+    {
+        if (verify)
+        {
+            if (currentStage == 1) { AnimateTo(new Size(448, 544)); }
+            ShowStage(3);
+        }
+        else
+        {
+            if (items.Count > 0)
+            {
+                if (Size.Width < 448) AnimateTo(new Size(448, 544));
+                ShowStage(2);
+            }
+            else
+            {
+                AnimateTo(new Size(280, 280));
+                ShowStage(1);
+            }
+        }
+    }
+
+    async Task ScanVerifyFolder()
+    {
+        string root = txtVerifyFolder.Text.Trim();
+        if (!Directory.Exists(root)) { lblVerifyStatus.Text = "Folder not found"; return; }
+        btnVerifyScan.Enabled = false;
+        lblVerifyStatus.Text = "Scanning...";
+        var data = new List<(string path, string name, string type, string target, bool ok)>();
+        bool recursive = chkVerifyRecursive.Checked;
+        await Task.Run(() => CollectVerifyLinks(root, recursive, data));
+        verifyData = data;
+        RenderVerify();
+        lblVerifyStatus.Text = "Done";
+        btnVerifyScan.Enabled = true;
+    }
+
+    void CollectVerifyLinks(string dir, bool recursive, List<(string path, string name, string type, string target, bool ok)> data)
+    {
+        try
+        {
+            foreach (var entry in Directory.EnumerateFileSystemEntries(dir))
+            {
+                try
+                {
+                    var attr = File.GetAttributes(entry);
+                    bool isDir = (attr & FileAttributes.Directory) != 0;
+                    if ((attr & FileAttributes.ReparsePoint) != 0)
+                    {
+                        string target = "";
+                        bool ok = false;
+                        try
+                        {
+                            FileSystemInfo info = isDir ? new DirectoryInfo(entry) : new FileInfo(entry);
+                            target = info.LinkTarget ?? "";
+                            if (string.IsNullOrEmpty(target))
+                            {
+                                var resolved = info.ResolveLinkTarget(false);
+                                target = resolved?.FullName ?? "";
+                            }
+                            ok = !string.IsNullOrEmpty(target) && (File.Exists(target) || Directory.Exists(target));
+                        }
+                        catch { }
+                        data.Add((entry, Path.GetFileName(entry), isDir ? "Folder link" : "File link", target, ok));
+                    }
+                    if (recursive && isDir && (attr & FileAttributes.ReparsePoint) == 0)
+                        CollectVerifyLinks(entry, recursive, data);
+                }
+                catch { }
+            }
+        }
+        catch { }
+    }
+
+    void RenderVerify()
+    {
+        lvVerify.Items.Clear();
+        foreach (var d in verifyData)
+        {
+            if (chkVerifyBrokenOnly.Checked && d.ok) continue;
+            var it = new ListViewItem(d.name);
+            it.SubItems.Add(d.type);
+            it.SubItems.Add(d.target);
+            it.SubItems.Add(d.ok ? "OK" : "Broken");
+            it.Tag = d.path;
+            it.ForeColor = d.ok ? Success : Danger;
+            lvVerify.Items.Add(it);
+        }
+        int total = verifyData.Count;
+        int broken = verifyData.Count(d => !d.ok);
+        lblVerifySummary.Text = $"{total} links found, {broken} broken";
+    }
+
+    void RemoveBrokenVerify()
+    {
+        var selected = lvVerify.SelectedItems.Cast<ListViewItem>().Select(i => i.Tag?.ToString()).Where(p => !string.IsNullOrEmpty(p)).ToList();
+        foreach (var path in selected)
+        {
+            var d = verifyData.FirstOrDefault(x => x.path == path);
+            if (string.IsNullOrEmpty(d.path) || d.ok) continue;
+            try
+            {
+                var attr = File.GetAttributes(path);
+                if ((attr & FileAttributes.Directory) != 0) Directory.Delete(path);
+                else File.Delete(path);
+            }
+            catch { }
+        }
+        _ = ScanVerifyFolder();
+    }
+
+    void ExportVerify()
+    {
+        using (var dlg = new SaveFileDialog())
+        {
+            dlg.Filter = "CSV files|*.csv|Text files|*.txt";
+            if (dlg.ShowDialog() == DialogResult.OK)
+            {
+                var lines = new List<string> { "Name,Type,Target,Status" };
+                foreach (var d in verifyData)
+                    lines.Add($"\"{d.name}\",\"{d.type}\",\"{d.target}\",\"{(d.ok ? "OK" : "Broken")}\"");
+                try { File.WriteAllLines(dlg.FileName, lines); } catch { }
+            }
+        }
+    }
+
     void ShowStage(int stage)
     {
         currentStage = stage;
         titleBar.Visible = stage != 1;
         pnlStage1.Visible = stage == 1;
-        pnlStage2.Visible = stage != 1;
+        pnlStage2.Visible = stage == 2;
+        pnlStage3.Visible = stage == 3;
         hoverTimer.Start();
         if (stage == 1)
         {
@@ -644,6 +853,13 @@ class MainForm : Form, IMessageFilter
         btnReset.Location = new Point(16 + btnOpenDest.Width + 8, footerY);
         btnGitHub.Location = new Point(ClientSize.Width - 16 - btnGitHub.Width, footerY);
         btnKofi.Location = new Point(btnGitHub.Location.X - 8 - btnKofi.Width, footerY);
+        if (pnlStage3 != null)
+        {
+            int w3 = ClientSize.Width - 32;
+            txtVerifyFolder.Width = w3 - 90 - 8;
+            btnVerifyBrowse.Location = new Point(16 + txtVerifyFolder.Width + 8, btnVerifyBrowse.Location.Y);
+            lvVerify.Width = w3;
+        }
         pnlOptions.Height = pnlStage2.Height;
         pnlOptions.Location = new Point(0, 0);
         pnlOptions.BringToFront();
