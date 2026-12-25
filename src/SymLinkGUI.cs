@@ -895,6 +895,26 @@ class MainForm : Form, IMessageFilter
     }
 
     bool updateChecked;
+    static bool IsDotNet8Installed()
+    {
+        try
+        {
+            var psi = new ProcessStartInfo("dotnet", "--list-runtimes")
+            {
+                RedirectStandardOutput = true,
+                UseShellExecute = false,
+                CreateNoWindow = true
+            };
+            using (var p = Process.Start(psi))
+            {
+                string output = p.StandardOutput.ReadToEnd();
+                p.WaitForExit(5000);
+                return output.IndexOf("Microsoft.WindowsDesktop.App 8.", StringComparison.OrdinalIgnoreCase) >= 0;
+            }
+        }
+        catch { return false; }
+    }
+
     async Task CheckForUpdatesAsync()
     {
         if (updateChecked) return;
@@ -934,19 +954,38 @@ class MainForm : Form, IMessageFilter
                     {
                         string assetUrl = null;
                         string assetDigest = null;
+                        string preferred = IsDotNet8Installed() ? "Symbolic.Link.Creator.exe" : "SymLinkGUI.exe";
                         if (doc.RootElement.TryGetProperty("assets", out JsonElement assets) && assets.ValueKind == JsonValueKind.Array)
                         {
+                            // Prefer the matching asset; fall back to any .exe.
                             foreach (JsonElement a in assets.EnumerateArray())
                             {
                                 if (a.TryGetProperty("name", out JsonElement nameEl) && a.TryGetProperty("browser_download_url", out JsonElement urlEl))
                                 {
                                     string name = nameEl.GetString();
-                                    if (!string.IsNullOrEmpty(name) && name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+                                    if (string.Equals(name, preferred, StringComparison.OrdinalIgnoreCase))
                                     {
                                         assetUrl = urlEl.GetString();
                                         if (a.TryGetProperty("digest", out JsonElement digestEl))
                                             assetDigest = digestEl.GetString();
                                         break;
+                                    }
+                                }
+                            }
+                            if (string.IsNullOrEmpty(assetUrl))
+                            {
+                                foreach (JsonElement a in assets.EnumerateArray())
+                                {
+                                    if (a.TryGetProperty("name", out JsonElement nameEl) && a.TryGetProperty("browser_download_url", out JsonElement urlEl))
+                                    {
+                                        string name = nameEl.GetString();
+                                        if (!string.IsNullOrEmpty(name) && name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+                                        {
+                                            assetUrl = urlEl.GetString();
+                                            if (a.TryGetProperty("digest", out JsonElement digestEl))
+                                                assetDigest = digestEl.GetString();
+                                            break;
+                                        }
                                     }
                                 }
                             }
