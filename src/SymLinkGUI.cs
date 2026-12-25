@@ -50,6 +50,7 @@ class MainForm : Form, IMessageFilter
     ModernButton btnCreate;
     Label lblDone, lblOKCount, lblFailCount;
     ModernButton btnOpenDest, btnReset, btnGitHub, btnKofi, btnOptions, btnCloseOpt;
+    Label lblVersion;
     ModernButton btnVerifyBrowse, btnVerifyScan, btnVerifyOpen, btnVerifyRemove, btnVerifyExport, btnVerifyCopy;
     DarkComboBox txtVerifyFolder;
     CheckBox chkVerifyRecursive, chkVerifyBrokenOnly;
@@ -318,6 +319,8 @@ class MainForm : Form, IMessageFilter
         btnGitHub = MakeButton("GitHub", PanelBg, TextColor);
         btnGitHub.Size = new Size(96, 30);
         btnGitHub.Location = new Point(336, 472);
+        var v = typeof(MainForm).Assembly.GetName().Version;
+        lblVersion = new Label { Text = $"v{v.Major}.{v.Minor:00}", ForeColor = Muted, Font = new Font("Segoe UI", 8F), AutoSize = true };
         using (Stream s = Assembly.GetExecutingAssembly().GetManifestResourceStream("github_icon.png"))
         {
             if (s != null)
@@ -575,7 +578,7 @@ class MainForm : Form, IMessageFilter
             lblDest, txtDest, btnBrowse,
             chkJunction, btnToggleMode, lblModeText, btnOptions,
             btnCreate, lblDone, lblOKCount, lblFailCount,
-            btnOpenDest, btnReset, btnGitHub, btnKofi, pnlOptions
+            btnOpenDest, btnReset, btnGitHub, btnKofi, lblVersion, pnlOptions
         });
 
         // Drop handlers
@@ -1206,6 +1209,7 @@ class MainForm : Form, IMessageFilter
         btnOpenDest.Location = new Point(16, footerY);
         btnReset.Location = new Point(16 + btnOpenDest.Width + 8, footerY);
         btnGitHub.Location = new Point(ClientSize.Width - 16 - btnGitHub.Width, footerY);
+        if (lblVersion != null) lblVersion.Location = new Point(btnGitHub.Location.X + (btnGitHub.Width - lblVersion.Width) / 2, footerY - lblVersion.Height - 2);
         btnKofi.Location = new Point(btnGitHub.Location.X - 8 - btnKofi.Width, footerY);
         if (pnlStage3 != null)
         {
