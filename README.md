@@ -108,9 +108,15 @@ Sign the MSI with the same `signtool` command. The app also checks GitHub releas
 
 Remaining code-signing steps:
 1. Obtain a code signing certificate (.pfx) from a certificate authority (EV recommended for SmartScreen reputation).
-2. Sign `Symbolic Link Creator.exe` with `signtool`.
+2. Sign `Symbolic Link Creator.exe` with `signtool` or `Set-AuthenticodeSignature`.
 3. Sign the MSI with `signtool`.
 4. Re-publish the release asset so the updater's SHA256 digest matches the signed file.
+
+To test with a self-signed certificate:
+1. Create a test certificate: `New-SelfSignedCertificate -Type CodeSigningCert -Subject "CN=Test" -CertStoreLocation Cert:\CurrentUser\My`.
+2. Sign the exe: `Set-AuthenticodeSignature -FilePath "Symbolic Link Creator.exe" -Certificate $cert`.
+3. Install the certificate into `Cert:\CurrentUser\Root` and `Cert:\CurrentUser\TrustedPublisher` to make it trusted locally.
+4. Run the exe and check SmartScreen behavior. A self-signed certificate will not remove SmartScreen warnings for other users.
 
 ## Verify links
 
