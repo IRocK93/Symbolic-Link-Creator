@@ -913,6 +913,7 @@ class MainForm : Form, IMessageFilter
                     if (Version.TryParse(latest, out Version remote) && current != null && remote > current)
                     {
                         string assetUrl = null;
+                        string assetDigest = null;
                         if (doc.RootElement.TryGetProperty("assets", out JsonElement assets) && assets.ValueKind == JsonValueKind.Array)
                         {
                             foreach (JsonElement a in assets.EnumerateArray())
@@ -923,6 +924,8 @@ class MainForm : Form, IMessageFilter
                                     if (!string.IsNullOrEmpty(name) && name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
                                     {
                                         assetUrl = urlEl.GetString();
+                                        if (a.TryGetProperty("digest", out JsonElement digestEl))
+                                            assetDigest = digestEl.GetString();
                                         break;
                                     }
                                 }
@@ -936,7 +939,7 @@ class MainForm : Form, IMessageFilter
                                 if (MessageBox.Show(this, $"Version {latest} is available. Download and install now?", "Update available", MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes)
                                 {
                                     if (!string.IsNullOrEmpty(assetUrl))
-                                        _ = ApplyUpdateAsync(assetUrl);
+                                        _ = ApplyUpdateAsync(assetUrl, assetDigest);
                                     else
                                         try { Process.Start(new ProcessStartInfo($"https://github.com/IRocK93/Symbolic-Link-Creator/releases/tag/{tag}") { UseShellExecute = true }); } catch { }
                                 }
@@ -949,22 +952,87 @@ class MainForm : Form, IMessageFilter
         catch { }
     }
 
-    async Task ApplyUpdateAsync(string assetUrl)
+    async Task ApplyUpdateAsync(string assetUrl, string expectedDigest)
     {
+        string tempFile = Path.Combine(Path.GetTempPath(), "SymLinkGUI_update.exe");
+        Form dlg = null;
+        ProgressBar bar = null;
+        Label lbl = null;
         try
         {
-            string tempFile = Path.Combine(Path.GetTempPath(), "SymLinkGUI_update.exe");
+            dlg = new Form { Text = "Updating", Width = 360, Height = 120, StartPosition = FormStartPosition.CenterParent, FormBorderStyle = FormBorderStyle.FixedDialog, MaximizeBox = false, MinimizeBox = false };
+            lbl = new Label { Text = "Downloading update...", Dock = DockStyle.Top, Height = 24, TextAlign = ContentAlignment.MiddleLeft };
+            bar = new ProgressBar { Dock = DockStyle.Bottom, Height = 24, Minimum = 0, Maximum = 100, Style = ProgressBarStyle.Continuous };
+            dlg.Controls.Add(bar);
+            dlg.Controls.Add(lbl);
+            dlg.Show(this);
+
             using (var client = new HttpClient())
             {
                 client.Timeout = TimeSpan.FromMinutes(5);
                 using (var response = await client.GetAsync(assetUrl, HttpCompletionOption.ResponseHeadersRead))
                 {
                     response.EnsureSuccessStatusCode();
+                    long total = response.Content.Headers.ContentLength ?? -1;
+                    using (var contentStream = await response.Content.ReadAsStreamAsync())
                     using (var fs = new FileStream(tempFile, FileMode.Create, FileAccess.Write, FileShare.None))
-                        await response.Content.CopyToAsync(fs);
+                    {
+                        var buffer = new byte[8192];
+                        long read = 0;
+                        int n;
+                        while ((n = await contentStream.ReadAsync(buffer, 0, buffer.Length)) > 0)
+                        {
+                            await fs.WriteAsync(buffer, 0, n);
+                            read += n;
+                            if (total > 0)
+                            {
+                                int pct = (int)(read * 100 / total);
+                                bar.Value = Math.Min(100, pct);
+                                lbl.Text = $"Downloading update... {pct}%";
+                            }
+                        }
+                    }
                 }
             }
+
+            lbl.Text = "Verifying update...";
+            bar.Value = 100;
+            var fi = new FileInfo(tempFile);
+            if (!fi.Exists || fi.Length < 1024 * 1024)
+                throw new Exception("Downloaded file is too small or missing.");
+            byte[] header = new byte[2];
+            using (var fs = new FileStream(tempFile, FileMode.Open, FileAccess.Read))
+                fs.Read(header, 0, 2);
+            if (header[0] != 0x4D || header[1] != 0x5A)
+                throw new Exception("Downloaded file is not a valid executable.");
+
+            if (!string.IsNullOrEmpty(expectedDigest))
+            {
+                string expected = expectedDigest;
+                if (expected.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase))
+                    expected = expected.Substring(7);
+                using (var sha = System.Security.Cryptography.SHA256.Create())
+                using (var fs = new FileStream(tempFile, FileMode.Open, FileAccess.Read))
+                {
+                    byte[] hash = sha.ComputeHash(fs);
+                    string actual = BitConverter.ToString(hash).Replace("-", "").ToLowerInvariant();
+                    if (!string.Equals(actual, expected, StringComparison.OrdinalIgnoreCase))
+                        throw new Exception("Downloaded file failed integrity check.");
+                }
+            }
+
             string currentExe = Application.ExecutablePath;
+            string dir = Path.GetDirectoryName(currentExe);
+            bool writable = false;
+            try
+            {
+                string test = Path.Combine(dir, ".writetest");
+                File.WriteAllText(test, "");
+                File.Delete(test);
+                writable = true;
+            }
+            catch { }
+
             string bat = Path.Combine(Path.GetTempPath(), "sym_update.bat");
             string batContent =
                 "@echo off\r\n" +
@@ -975,11 +1043,25 @@ class MainForm : Form, IMessageFilter
                 $"start \"\" \"{currentExe}\"\r\n" +
                 "del \"%~f0\"\r\n";
             File.WriteAllText(bat, batContent);
-            Process.Start(new ProcessStartInfo("cmd.exe", $"/c \"{bat}\"") { CreateNoWindow = true, UseShellExecute = false });
+
+            var psi = new ProcessStartInfo("cmd.exe", $"/c \"{bat}\"");
+            if (writable)
+            {
+                psi.CreateNoWindow = true;
+                psi.UseShellExecute = false;
+            }
+            else
+            {
+                psi.UseShellExecute = true;
+                psi.Verb = "runas";
+                psi.WindowStyle = ProcessWindowStyle.Hidden;
+            }
+            Process.Start(psi);
             Environment.Exit(0);
         }
         catch (Exception ex)
         {
+            try { if (dlg != null) dlg.Close(); } catch { }
             if (!IsDisposed && IsHandleCreated)
                 Invoke(new Action(() => MessageBox.Show(this, "Update failed: " + ex.Message, "Update", MessageBoxButtons.OK, MessageBoxIcon.Error)));
         }
