@@ -959,6 +959,7 @@ class MainForm : Form, IMessageFilter
                         {
                             // Pick the preferred asset if present; otherwise the first .exe.
                             JsonElement? chosen = null;
+                            string chosenName = null;
                             foreach (JsonElement a in assets.EnumerateArray())
                             {
                                 if (!a.TryGetProperty("name", out JsonElement nameEl) || !a.TryGetProperty("browser_download_url", out JsonElement urlEl))
@@ -969,16 +970,27 @@ class MainForm : Form, IMessageFilter
                                 if (string.Equals(name, preferred, StringComparison.OrdinalIgnoreCase))
                                 {
                                     chosen = a;
+                                    chosenName = name;
                                     break;
                                 }
                                 if (chosen == null && name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+                                {
                                     chosen = a;
+                                    chosenName = name;
+                                }
                             }
                             if (chosen.HasValue)
                             {
                                 assetUrl = chosen.Value.GetProperty("browser_download_url").GetString();
                                 if (chosen.Value.TryGetProperty("digest", out JsonElement digestEl))
                                     assetDigest = digestEl.GetString();
+                                try
+                                {
+                                    string logDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "SymLinkGUI");
+                                    Directory.CreateDirectory(logDir);
+                                    File.AppendAllText(Path.Combine(logDir, "updater.log"), $"{DateTime.Now:O} chosen={chosenName} url={assetUrl}\n");
+                                }
+                                catch { }
                             }
                         }
                         if (!IsDisposed && IsHandleCreated)
