@@ -798,6 +798,13 @@ class MainForm : Form, IMessageFilter
     async Task RemoveBrokenVerify()
     {
         var brokenPaths = verifyData.Where(d => !d.ok).Select(d => d.path).ToList();
+        if (brokenPaths.Count == 0)
+        {
+            lblVerifyStatus.Text = "No broken links";
+            return;
+        }
+        var confirm = MessageBox.Show($"Remove {brokenPaths.Count} broken link(s)?", "Confirm", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+        if (confirm != DialogResult.Yes) return;
         int removed = 0;
         int failed = 0;
         foreach (var path in brokenPaths)
