@@ -94,6 +94,10 @@ Output: `src\bin\Release\net8.0-windows\win-x64\publish\SymLinkGUI.exe` (single 
 - In Overwrite mode, an existing item is removed only if it is a link or junction. A real file or folder with the same name gives the failure reason "target exists and is not a link".
 - Junction creation requires the source and the destination to be on the same drive.
 
+## License
+
+This project is licensed under the [MIT License](LICENSE).
+
 ## Credits
 
 - Link icon by [Icons8](https://icons8.com).
