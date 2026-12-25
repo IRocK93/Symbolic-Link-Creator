@@ -1037,26 +1037,29 @@ class MainForm : Form, IMessageFilter
             }
             catch { }
 
-            string bat = Path.Combine(Path.GetTempPath(), "sym_update.bat");
-            string batContent =
-                "@echo off\r\n" +
-                "set /a retries=0\r\n" +
-                ":retry\r\n" +
-                "if %retries% geq 10 goto fail\r\n" +
-                "set /a retries+=1\r\n" +
-                "timeout /t 2 /nobreak >nul\r\n" +
-                $"move /Y \"{tempFile}\" \"{currentExe}\" >nul 2>&1\r\n" +
-                "if errorlevel 1 goto retry\r\n" +
-                $"start \"\" \"{currentExe}\"\r\n" +
-                "del \"%~f0\"\r\n" +
-                "goto end\r\n" +
-                ":fail\r\n" +
-                $"del \"{tempFile}\" >nul 2>&1\r\n" +
-                "del \"%~f0\"\r\n" +
-                ":end\r\n";
-            File.WriteAllText(bat, batContent);
+            int parentPid = Process.GetCurrentProcess().Id;
+            string script = Path.Combine(Path.GetTempPath(), "sym_update.ps1");
+            string scriptContent =
+                "param([string]$TempFile, [string]$TargetExe, [int]$ParentPid)\n" +
+                "try { Wait-Process -Id $ParentPid -Timeout 30 -ErrorAction SilentlyContinue } catch { }\n" +
+                "$retries = 0\n" +
+                "while ($retries -lt 10) {\n" +
+                "    try {\n" +
+                "        if (Test-Path $TargetExe) { Remove-Item $TargetExe -Force -ErrorAction Stop }\n" +
+                "        Move-Item $TempFile $TargetExe -Force -ErrorAction Stop\n" +
+                "        break\n" +
+                "    } catch {\n" +
+                "        $retries++\n" +
+                "        Start-Sleep -Seconds 2\n" +
+                "    }\n" +
+                "}\n" +
+                "if (Test-Path $TargetExe) { Start-Process $TargetExe }\n" +
+                "Remove-Item $TempFile -Force -ErrorAction SilentlyContinue\n" +
+                "Remove-Item $PSCommandPath -Force -ErrorAction SilentlyContinue\n";
+            File.WriteAllText(script, scriptContent);
 
-            var psi = new ProcessStartInfo("cmd.exe", $"/c \"{bat}\"");
+            var psi = new ProcessStartInfo("powershell.exe",
+                $"-ExecutionPolicy Bypass -NoProfile -File \"{script}\" -TempFile \"{tempFile}\" -TargetExe \"{currentExe}\" -ParentPid {parentPid}");
             if (writable)
             {
                 psi.CreateNoWindow = true;
@@ -1080,7 +1083,7 @@ class MainForm : Form, IMessageFilter
             try { if (dlg != null) dlg.Close(); } catch { }
             try { this.Enabled = true; } catch { }
             try { if (File.Exists(tempFile)) File.Delete(tempFile); } catch { }
-            try { string b = Path.Combine(Path.GetTempPath(), "sym_update.bat"); if (File.Exists(b)) File.Delete(b); } catch { }
+            try { string b = Path.Combine(Path.GetTempPath(), "sym_update.ps1"); if (File.Exists(b)) File.Delete(b); } catch { }
             if (!IsDisposed && IsHandleCreated)
                 Invoke(new Action(() => MessageBox.Show(this, "Update failed: " + ex.Message, "Update", MessageBoxButtons.OK, MessageBoxIcon.Error)));
         }
