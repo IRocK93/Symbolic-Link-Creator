@@ -315,7 +315,8 @@ class MainForm : Form, IMessageFilter
         btnReset.Size = new Size(74, 30);
         btnReset.Location = new Point(120, 472);
         btnReset.Click += (s, e) => { items.Clear(); results.Clear(); failReasons.Clear(); RefreshItemsView(); AnimateTo(new Size(280, 280)); ShowStage(1); };
-        btnGitHub = MakeButton("GitHub", PanelBg, TextColor);
+        string appVersion = typeof(MainForm).Assembly.GetName().Version.ToString(2);
+        btnGitHub = MakeButton($"GitHub v{appVersion}", PanelBg, TextColor);
         btnGitHub.Size = new Size(96, 30);
         btnGitHub.Location = new Point(336, 472);
         using (Stream s = Assembly.GetExecutingAssembly().GetManifestResourceStream("github_icon.png"))
@@ -968,6 +969,7 @@ class MainForm : Form, IMessageFilter
             dlg.Controls.Add(lbl);
             this.Enabled = false;
             dlg.Show(this);
+            var updateStart = DateTime.UtcNow;
 
             using (var client = new HttpClient())
             {
@@ -1066,6 +1068,9 @@ class MainForm : Form, IMessageFilter
                 psi.Verb = "runas";
                 psi.WindowStyle = ProcessWindowStyle.Hidden;
             }
+            var elapsed = DateTime.UtcNow - updateStart;
+            if (elapsed.TotalSeconds < 5)
+                await Task.Delay(TimeSpan.FromSeconds(5) - elapsed);
             try { if (dlg != null) dlg.Close(); } catch { }
             Process.Start(psi);
             Environment.Exit(0);
