@@ -46,7 +46,7 @@ class MainForm : Form, IMessageFilter
 
     ModernButton btnCreate;
     Label lblDone, lblOKCount, lblFailCount;
-    ModernButton btnOpenDest, btnReset, btnGitHub, btnOptions, btnCloseOpt;
+    ModernButton btnOpenDest, btnReset, btnGitHub, btnKofi, btnOptions, btnCloseOpt;
 
     Panel pnlOptions;
     ToggleSwitch togView, togDefault;
@@ -311,6 +311,14 @@ class MainForm : Form, IMessageFilter
             try { Process.Start(new ProcessStartInfo("https://github.com/IRocK93/Symbolic-Link-Creator") { UseShellExecute = true }); }
             catch { }
         };
+        btnKofi = MakeButton("☕ Ko-fi", PanelBg, TextColor);
+        btnKofi.Size = new Size(96, 30);
+        btnKofi.Location = new Point(232, 472);
+        btnKofi.Click += (s, e) =>
+        {
+            try { Process.Start(new ProcessStartInfo("https://ko-fi.com/IRocK") { UseShellExecute = true }); }
+            catch { }
+        };
 
         btnBrowse.Click += (s, e) =>
         {
@@ -374,6 +382,7 @@ class MainForm : Form, IMessageFilter
         toolTip.SetToolTip(btnOpenDest, "Open the destination folder in File Explorer");
         toolTip.SetToolTip(btnReset, "Clear all items and return to the drop window");
         toolTip.SetToolTip(btnGitHub, "Open the project page on GitHub");
+        toolTip.SetToolTip(btnKofi, "Support the project on Ko-fi");
         toolTip.SetToolTip(btnCloseOpt, "Close options");
         toolTip.SetToolTip(btnMin, "Minimize");
         toolTip.SetToolTip(btnClose, "Close");
@@ -384,7 +393,7 @@ class MainForm : Form, IMessageFilter
             lblDest, txtDest, btnBrowse,
             chkJunction, btnToggleMode, lblModeText, btnOptions,
             btnCreate, lblDone, lblOKCount, lblFailCount,
-            btnOpenDest, btnReset, btnGitHub, pnlOptions
+            btnOpenDest, btnReset, btnGitHub, btnKofi, pnlOptions
         });
 
         // Drop handlers
@@ -634,6 +643,7 @@ class MainForm : Form, IMessageFilter
         btnOpenDest.Location = new Point(16, footerY);
         btnReset.Location = new Point(16 + btnOpenDest.Width + 8, footerY);
         btnGitHub.Location = new Point(ClientSize.Width - 16 - btnGitHub.Width, footerY);
+        btnKofi.Location = new Point(btnGitHub.Location.X - 8 - btnKofi.Width, footerY);
         pnlOptions.Height = pnlStage2.Height;
         pnlOptions.Location = new Point(0, 0);
         pnlOptions.BringToFront();
