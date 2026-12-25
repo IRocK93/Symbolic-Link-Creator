@@ -5,10 +5,12 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.IO;
 using System.Linq;
+using System.Net.Http;
 using System.Reflection;
+using System.Text.Json;
+using System.Threading.Tasks;
 using System.Diagnostics;
 using System.Windows.Forms;
-using System.Threading.Tasks;
 
 class MainForm : Form, IMessageFilter
 {
@@ -586,6 +588,8 @@ class MainForm : Form, IMessageFilter
         Controls.Add(pnlStage1);
         Controls.Add(titleBar);
 
+        _ = CheckForUpdatesAsync();
+
         Resize += (s, e) =>
         {
             ApplyRounded(this, 12);
@@ -868,6 +872,35 @@ class MainForm : Form, IMessageFilter
                 try { File.WriteAllLines(dlg.FileName, lines); } catch { }
             }
         }
+    }
+
+    async Task CheckForUpdatesAsync()
+    {
+        try
+        {
+            using (var client = new HttpClient())
+            {
+                client.DefaultRequestHeaders.UserAgent.ParseAdd("SymLinkGUI/2.0");
+                string json = await client.GetStringAsync("https://api.github.com/repos/IRocK93/Symbolic-Link-Creator/releases/latest");
+                using (JsonDocument doc = JsonDocument.Parse(json))
+                {
+                    string tag = doc.RootElement.GetProperty("tag_name").GetString();
+                    if (string.IsNullOrEmpty(tag)) return;
+                    string latest = tag.TrimStart('v');
+                    Version current = typeof(MainForm).Assembly.GetName().Version;
+                    if (Version.TryParse(latest, out Version remote) && current != null && remote > current)
+                    {
+                        string url = $"https://github.com/IRocK93/Symbolic-Link-Creator/releases/tag/{tag}";
+                        BeginInvoke(new Action(() =>
+                        {
+                            if (MessageBox.Show($"Version {latest} is available. Open the download page?", "Update available", MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes)
+                                try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); } catch { }
+                        }));
+                    }
+                }
+            }
+        }
+        catch { }
     }
 
     void ShowStage(int stage)
