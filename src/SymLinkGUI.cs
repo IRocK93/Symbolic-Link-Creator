@@ -492,7 +492,8 @@ class MainForm : Form, IMessageFilter
         miOpenTargetLoc.Click += (s, e) =>
         {
             if (lvVerify.SelectedItems.Count == 0) return;
-            string target = lvVerify.SelectedItems[0].SubItems.Count > 1 ? lvVerify.SelectedItems[0].SubItems[1].Text : "";
+            string p = lvVerify.SelectedItems[0].Tag as string;
+            string target = verifyData.FirstOrDefault(d => d.path == p).target ?? "";
             if (string.IsNullOrEmpty(target)) return;
             try
             {
@@ -514,6 +515,22 @@ class MainForm : Form, IMessageFilter
         toolTip.SetToolTip(btnVerifyScan, "Scan the folder and list all links");
         toolTip.SetToolTip(lvVerify, "Links found in the folder");
         toolTip.SetToolTip(txtVerifySearch, "Filter results by file name");
+        lvVerify.ShowItemToolTips = false;
+        lvVerify.MouseMove += (s, e) =>
+        {
+            var hit = lvVerify.HitTest(e.Location);
+            if (hit.SubItem == null) { toolTip.SetToolTip(lvVerify, ""); return; }
+            int col = hit.Item.SubItems.IndexOf(hit.SubItem);
+            string full = null;
+            if (col == 0) full = hit.Item.Tag as string;
+            else if (col == 1)
+            {
+                string p = hit.Item.Tag as string;
+                full = verifyData.FirstOrDefault(d => d.path == p).target;
+            }
+            if (string.IsNullOrEmpty(full)) { toolTip.SetToolTip(lvVerify, ""); return; }
+            if (toolTip.GetToolTip(lvVerify) != full) toolTip.SetToolTip(lvVerify, full);
+        };
         toolTip.SetToolTip(btnVerifyOpen, "Open the scanned folder in File Explorer");
         toolTip.SetToolTip(btnVerifyCopy, "Copy the selected link's target path");
         toolTip.SetToolTip(btnVerifyRemove, "Delete all broken links (links only, never real files)");
@@ -665,7 +682,7 @@ class MainForm : Form, IMessageFilter
     {
         if (verify)
         {
-            if (Size.Width < 540) AnimateTo(new Size(540, 544));
+            if (Size.Width < 584) AnimateTo(new Size(584, 544));
             ShowStage(3);
         }
         else
@@ -753,8 +770,8 @@ class MainForm : Form, IMessageFilter
         {
             if (chkVerifyBrokenOnly.Checked && d.ok) continue;
             if (!string.IsNullOrEmpty(q) && !d.name.Contains(q, StringComparison.OrdinalIgnoreCase)) continue;
-            var it = new ListViewItem(d.path);
-            it.SubItems.Add(d.target);
+            var it = new ListViewItem(AbbreviatePath(d.path, lvVerify.Columns.Count > 0 ? lvVerify.Columns[0].Width : 0));
+            it.SubItems.Add(AbbreviatePath(d.target, lvVerify.Columns.Count > 1 ? lvVerify.Columns[1].Width : 0));
             it.SubItems.Add(d.ok ? "OK" : "Broken");
             it.Tag = d.path;
             it.ForeColor = d.ok ? Success : Danger;
@@ -797,6 +814,33 @@ class MainForm : Form, IMessageFilter
                 try { File.WriteAllLines(dlg.FileName, lines); } catch { }
             }
         }
+    }
+
+    string AbbreviatePath(string path, int maxWidth)
+    {
+        if (string.IsNullOrEmpty(path)) return path;
+        if (maxWidth <= 0) return path;
+        if (TextRenderer.MeasureText(path, lvVerify.Font).Width <= maxWidth) return path;
+        string[] parts = path.Split(new[] { '\\', '/' }, StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length <= 2) return path;
+        var candidates = new List<(int total, string text)>();
+        for (int head = 1; head < parts.Length; head++)
+        {
+            for (int tail = 1; tail < parts.Length - head; tail++)
+            {
+                string candidate = string.Join("\\", parts.Take(head)) + "\\...\\" + string.Join("\\", parts.Skip(parts.Length - tail));
+                candidates.Add((head + tail, candidate));
+            }
+        }
+        foreach (var c in candidates.OrderByDescending(x => x.total))
+        {
+            if (TextRenderer.MeasureText(c.text, lvVerify.Font).Width <= maxWidth) return c.text;
+        }
+        string root = Path.GetPathRoot(path) ?? "";
+        string name = Path.GetFileName(path);
+        string fallback = root + "...\\" + name;
+        if (TextRenderer.MeasureText(fallback, lvVerify.Font).Width <= maxWidth) return fallback;
+        return name;
     }
 
     void ShowStage(int stage)
@@ -938,17 +982,18 @@ class MainForm : Form, IMessageFilter
                 txtVerifySearch.Width = 160;
                 txtVerifySearch.Location = new Point(ClientSize.Width - 16 - txtVerifySearch.Width, 108);
             }
-            if (lblVerifySummary != null)
-            {
-                lblVerifySummary.Width = w3;
-                lblVerifySummary.Location = new Point(16, lvVerify.Bottom + 4);
-            }
             int footerY3 = pnlStage3.ClientSize.Height - btnVerifyOpen.Height - 10;
             btnVerifyOpen.Location = new Point(16, footerY3);
             btnVerifyCopy.Location = new Point(16 + btnVerifyOpen.Width + 8, footerY3);
             btnVerifyRemove.Location = new Point(16 + btnVerifyOpen.Width + 8 + btnVerifyCopy.Width + 8, footerY3);
             btnVerifyExport.Location = new Point(ClientSize.Width - 16 - btnVerifyExport.Width, footerY3);
-            lvVerify.Height = Math.Max(120, footerY3 - lvVerify.Top - 8 - (lblVerifySummary.Height + 4));
+            lvVerify.Height = Math.Max(120, footerY3 - lvVerify.Top - 8 - 24);
+            if (lblVerifySummary != null)
+            {
+                lblVerifySummary.Width = w3;
+                lblVerifySummary.Location = new Point(16, lvVerify.Bottom + 4);
+            }
+            if (pnlStage3.Visible) RenderVerify();
         }
         pnlOptions.Height = pnlStage2.Height;
         pnlOptions.Location = new Point(0, 0);
