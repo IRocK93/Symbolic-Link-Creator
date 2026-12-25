@@ -55,8 +55,6 @@ class MainForm : Form, IMessageFilter
     TextBox txtVerifySearch;
     ContextMenuStrip cmsVerify;
     Timer verifyScanTimer;
-    string lastVerifyTooltip;
-    Point lastVerifyTooltipPoint;
     System.Windows.Forms.Timer verifyTooltipTimer;
     int verifyScanDots = 0;
     ToggleSwitch togMode;
@@ -530,20 +528,20 @@ class MainForm : Form, IMessageFilter
         toolTip.SetToolTip(lvVerify, null);
         toolTip.SetToolTip(txtVerifySearch, "Filter results by file name");
         lvVerify.ShowItemToolTips = false;
-        verifyTooltipTimer = new System.Windows.Forms.Timer { Interval = 100 };
+        verifyTooltipTimer = new System.Windows.Forms.Timer { Interval = 250 };
         verifyTooltipTimer.Tick += (s, e) =>
         {
             if (!lvVerify.Visible || !lvVerify.IsHandleCreated) return;
             var clientPos = lvVerify.PointToClient(Cursor.Position);
             if (!lvVerify.ClientRectangle.Contains(clientPos))
             {
-                if (lastVerifyTooltip != null) { toolTip.Hide(lvVerify); lastVerifyTooltip = null; }
+                toolTip.Hide(lvVerify);
                 return;
             }
             var hit = lvVerify.HitTest(clientPos);
             if (hit.SubItem == null)
             {
-                if (lastVerifyTooltip != null) { toolTip.Hide(lvVerify); lastVerifyTooltip = null; }
+                toolTip.Hide(lvVerify);
                 return;
             }
             int col = hit.Item.SubItems.IndexOf(hit.SubItem);
@@ -556,17 +554,11 @@ class MainForm : Form, IMessageFilter
             }
             if (string.IsNullOrEmpty(full))
             {
-                if (lastVerifyTooltip != null) { toolTip.Hide(lvVerify); lastVerifyTooltip = null; }
+                toolTip.Hide(lvVerify);
                 return;
             }
-            bool moved = Math.Abs(clientPos.X - lastVerifyTooltipPoint.X) > 4 || Math.Abs(clientPos.Y - lastVerifyTooltipPoint.Y) > 4;
-            if (full != lastVerifyTooltip || moved)
-            {
-                lastVerifyTooltip = full;
-                lastVerifyTooltipPoint = clientPos;
-                try { toolTip.Show(full, lvVerify, clientPos.X + 12, clientPos.Y + 12); }
-                catch { }
-            }
+            try { toolTip.Show(full, lvVerify, clientPos.X + 12, clientPos.Y + 12); }
+            catch { }
         };
         verifyTooltipTimer.Start();
         toolTip.SetToolTip(btnVerifyOpen, "Open the scanned folder in File Explorer");
