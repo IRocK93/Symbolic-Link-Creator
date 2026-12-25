@@ -447,7 +447,8 @@ class MainForm : Form, IMessageFilter
             ForeColor = TextColor,
             FullRowSelect = true,
             MultiSelect = true,
-            HideSelection = false
+            HideSelection = false,
+            OwnerDraw = true
         };
         lvVerify.Columns.Add("Name (full path)", 260);
         lvVerify.Columns.Add("Target", 160);
@@ -508,6 +509,17 @@ class MainForm : Form, IMessageFilter
             catch { }
         };
         lvVerify.ContextMenuStrip = cmsVerify;
+        lvVerify.DrawColumnHeader += (s, e) => e.DrawDefault = true;
+        lvVerify.DrawItem += (s, e) => e.DrawDefault = false;
+        lvVerify.DrawSubItem += (s, e) =>
+        {
+            e.DrawDefault = false;
+            Color back = e.Item.Selected ? SystemColors.Highlight : lvVerify.BackColor;
+            Color fore = e.Item.Selected ? SystemColors.HighlightText : e.Item.ForeColor;
+            using (var br = new SolidBrush(back)) e.Graphics.FillRectangle(br, e.Bounds);
+            TextRenderer.DrawText(e.Graphics, e.SubItem.Text, lvVerify.Font, e.Bounds, fore,
+                TextFormatFlags.PathEllipsis | TextFormatFlags.VerticalCenter | TextFormatFlags.Left);
+        };
         toolTip.SetToolTip(txtVerifyFolder, "Folder to scan for symbolic links and junctions");
         toolTip.SetToolTip(btnVerifyBrowse, "Choose the folder to scan");
         toolTip.SetToolTip(chkVerifyRecursive, "Scan subfolders too");
@@ -770,8 +782,8 @@ class MainForm : Form, IMessageFilter
         {
             if (chkVerifyBrokenOnly.Checked && d.ok) continue;
             if (!string.IsNullOrEmpty(q) && !d.name.Contains(q, StringComparison.OrdinalIgnoreCase)) continue;
-            var it = new ListViewItem(AbbreviatePath(d.path, lvVerify.Columns.Count > 0 ? lvVerify.Columns[0].Width : 0));
-            it.SubItems.Add(AbbreviatePath(d.target, lvVerify.Columns.Count > 1 ? lvVerify.Columns[1].Width : 0));
+            var it = new ListViewItem(d.path);
+            it.SubItems.Add(d.target);
             it.SubItems.Add(d.ok ? "OK" : "Broken");
             it.Tag = d.path;
             it.ForeColor = d.ok ? Success : Danger;
