@@ -95,7 +95,13 @@ dotnet tool install --global wix
 wix build installer.wxs -o "SymbolicLinkCreator.msi"
 ```
 
-Sign the MSI with the same `signtool` command. The app also checks GitHub releases on startup. If you confirm, it downloads the new version and replaces itself automatically.
+Sign the MSI with the same `signtool` command. The app also checks GitHub releases on startup. If you confirm, it downloads the new version and replaces itself automatically. The downloaded file is verified by size, PE header, and SHA256 digest before it is applied.
+
+Remaining code-signing steps:
+1. Obtain a code signing certificate (.pfx) from a certificate authority (EV recommended for SmartScreen reputation).
+2. Sign `Symbolic Link Creator.exe` with `signtool`.
+3. Sign the MSI with `signtool`.
+4. Re-publish the release asset so the updater's SHA256 digest matches the signed file.
 
 ## Verify links
 
